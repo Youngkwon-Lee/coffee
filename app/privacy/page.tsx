@@ -12,17 +12,13 @@ export const metadata: Metadata = {
 };
 
 /**
- * 사이트에 그대로 공개되는 값이다. 바꿀 때는 이 블록만 고치면 된다.
- * - 운영자: 서비스 운영 주체. 사업자등록 전에는 개인 운영자 이름으로 표기한다.
- * - 문의 이메일: 개인 메일이 아니라 브랜드 주소를 쓴다(수신은 같은 메일함으로 온다).
- * - 시행일: 이 방침을 실제로 공개한 날. 공개 전에 반드시 오늘 날짜로 맞춘다.
+ * 첫 공고일과 시행일은 실제 공개일에 맞춘다.
  */
 const POLICY = {
   serviceName: "Kinelo Coffee",
-  operator: "이영권",
   contactEmail: "hello@kinelo.co.kr",
-  noticeDate: "2026-11-26",
-  effectiveDate: "2026-11-26",
+  noticeDate: "2026-11-30",
+  effectiveDate: "2026-11-30",
 };
 
 const collected = [
@@ -285,9 +281,9 @@ export default function PrivacyPage() {
         </p>
       </Section>
 
-      <Section id="officer" title="8. 개인정보 보호 책임자 및 문의처">
+      <Section id="officer" title="8. 개인정보 보호 담당 및 문의처">
         <ul className="list-none space-y-1.5">
-          <li>개인정보 보호 책임자: {POLICY.operator}</li>
+          <li>담당: {POLICY.serviceName} 서비스 운영</li>
           <li>
             이메일:{" "}
             <a
@@ -299,7 +295,7 @@ export default function PrivacyPage() {
           </li>
         </ul>
         <p>
-          개인정보와 관련한 문의, 불만 처리, 피해 구제 요청은 위 연락처로 보내 주세요.
+          개인정보 관련 문의, 권리 행사, 불만 처리 및 피해 구제 요청은 위 이메일로 보내 주세요.
           개인정보 침해에 관한 상담이 필요하면 개인정보침해신고센터(국번 없이 118),
           개인정보분쟁조정위원회(1833-6972)에 문의할 수 있습니다.
         </p>
@@ -318,7 +314,7 @@ export default function PrivacyPage() {
 
       <footer className="mt-10 border-t border-[var(--kc-line)] pt-5 text-sm text-coffee-latte">
         <p>
-          {POLICY.serviceName} · 운영자 {POLICY.operator} ·{" "}
+          {POLICY.serviceName} ·{" "}
           <a
             className="text-coffee-gold underline underline-offset-2"
             href={`mailto:${POLICY.contactEmail}`}
