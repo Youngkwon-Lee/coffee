@@ -12,6 +12,8 @@ from typing import List, Dict, Any, Optional
 from datetime import datetime, timedelta
 import hashlib
 
+from coffee_crawler.utils.bonanza import new_document_id, product_number
+
 try:
     import firebase_admin
     from firebase_admin import credentials, firestore
@@ -73,12 +75,13 @@ class FirebaseClient:
         """Firebase 사용 가능 여부 확인"""
         return FIREBASE_AVAILABLE and self.db is not None
     
-    def add_bean(self, bean_data: Dict[str, Any]) -> bool:
+    def add_bean(self, bean_data: Dict[str, Any], document_id: Optional[str] = None) -> bool:
         """
         원두 정보를 Firestore에 추가/업데이트
         
         Args:
             bean_data: 원두 정보 딕셔너리
+            document_id: 기존 판매처 상품에 이미 부여한 Firestore 문서 ID
             
         Returns:
             성공 여부
@@ -90,7 +93,11 @@ class FirebaseClient:
         try:
             # 고유 ID 생성 (이름 + 브랜드 + URL 기반)
             id_string = f"{bean_data.get('name', '')}_{bean_data.get('brand', '')}_{bean_data.get('url', '')}"
-            bean_id = hashlib.md5(id_string.encode('utf-8')).hexdigest()[:16]
+            number = product_number(bean_data)
+            bean_id = document_id or (
+                new_document_id(number) if number is not None
+                else hashlib.md5(id_string.encode('utf-8')).hexdigest()[:16]
+            )
             
             # 현재 시간 추가
             now = datetime.now()

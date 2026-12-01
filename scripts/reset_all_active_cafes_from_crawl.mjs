@@ -2,6 +2,7 @@ import fs from 'fs';
 import crypto from 'crypto';
 import { initializeApp, cert, applicationDefault } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
+import { applyCrawlBeanWrites } from './lib/crawl-bean-identity.mjs';
 
 // firestore.rules가 beans 쓰기를 admin/system 클레임으로 제한하므로 Admin SDK 필수
 const credPath = process.env.GOOGLE_APPLICATION_CREDENTIALS || 'firebase_credentials.json';
@@ -19,11 +20,6 @@ if (!inputPath) {
 const crawled = JSON.parse(fs.readFileSync(inputPath, 'utf8'));
 fs.mkdirSync('reports', { recursive: true });
 
-function stableBeanId(bean) {
-  const s = `${bean.name || ''}_${bean.brand || ''}_${bean.url || bean.link || ''}`;
-  return crypto.createHash('md5').update(s).digest('hex').slice(0, 16);
-}
-
 function slugId(name) {
   return `_${String(name || '').toLowerCase().replace(/[^a-z0-9가-힣]+/g, '_').replace(/^_+|_+$/g, '')}`;
 }
@@ -36,6 +32,8 @@ function normalizeBean(bean) {
     name: bean.name,
     brand: bean.brand,
     price: bean.price,
+    regular_price_krw: bean.regular_price_krw,
+    sale_price_krw: bean.sale_price_krw,
     origin: bean.origin,
     roast: bean.roast,
     flavor: bean.flavor,
@@ -83,20 +81,7 @@ for (const brand of brands) {
   const backupPath = `reports/${brand.replace(/[^a-zA-Z0-9가-힣]+/g, '_')}-backup-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
   fs.writeFileSync(backupPath, JSON.stringify(existingRows, null, 2));
 
-  let batch = db.batch();
-  let ops = 0;
-  let batches = 0;
-  for (const d of existingSnap.docs) {
-    batch.delete(db.collection('beans').doc(d.id));
-    ops++;
-    if (ops >= 400) { await batch.commit(); batch = db.batch(); ops = 0; batches++; }
-  }
-  for (const row of newRows) {
-    batch.set(db.collection('beans').doc(stableBeanId(row)), row);
-    ops++;
-    if (ops >= 400) { await batch.commit(); batch = db.batch(); ops = 0; batches++; }
-  }
-  if (ops > 0) { await batch.commit(); batches++; }
+  const { batches } = await applyCrawlBeanWrites(db, newRows, existingSnap.docs);
 
   const verifySnap = await db.collection('beans').where('brand', '==', brand).get();
   const verifyRows = verifySnap.docs.map((d) => ({ id: d.id, ...d.data() }));

@@ -5,7 +5,7 @@
 Firestore `bean_events` 컬렉션에 영속화합니다.
 
 `bean_events` 문서 구조:
-    bean_id       : beans 컬렉션 문서 ID (md5(name_brand_url)[:16])
+    bean_id       : beans 컬렉션 문서 ID
     brand         : 브랜드명
     name          : 원두명
     type          : 'new' | 'restored' | 'deleted' | 'price_change'
@@ -21,6 +21,13 @@ import logging
 from typing import Any, Dict, List, Optional
 
 from coffee_crawler.models.bean import parse_price_krw
+from coffee_crawler.utils.bonanza import (
+    existing_document_ids,
+    new_document_id,
+    previous_offer_price,
+    product_number,
+    retired_document_ids,
+)
 from coffee_crawler.processors.change_detector import (
     CHANGE_TYPE_DELETED,
     CHANGE_TYPE_NEW,
@@ -63,7 +70,7 @@ def compute_bean_id(bean: Dict[str, Any]) -> str:
     beans 컬렉션 문서 ID 계산
 
     firebase_client.add_bean / scripts/reset_all_active_cafes_from_crawl.mjs와
-    동일한 규칙(md5(name_brand_url)[:16])을 사용합니다.
+    동일한 규칙을 사용합니다. 보난자는 고정 상품 번호 기반입니다.
 
     Args:
         bean: 원두 데이터
@@ -71,6 +78,9 @@ def compute_bean_id(bean: Dict[str, Any]) -> str:
     Returns:
         문서 ID 문자열
     """
+    number = product_number(bean)
+    if number is not None:
+        return new_document_id(number)
     url = bean.get('url') or bean.get('link') or ''
     id_string = f"{bean.get('name', '')}_{bean.get('brand', '')}_{url}"
     return hashlib.md5(id_string.encode('utf-8')).hexdigest()[:16]
@@ -112,7 +122,8 @@ class BeanEventRecorder:
     def build_events(
         self,
         new_beans: List[Dict[str, Any]],
-        existing_beans: List[Dict[str, Any]]
+        existing_beans: List[Dict[str, Any]],
+        retired_bonanza_ids: Optional[Dict[str, str]] = None,
     ) -> List[Dict[str, Any]]:
         """
         변경 감지 결과로부터 이벤트 목록 생성
@@ -120,15 +131,25 @@ class BeanEventRecorder:
         Args:
             new_beans: 새로 크롤링된 원두 목록
             existing_beans: Firestore에 저장된 기존 원두 목록 (id 포함)
+            retired_bonanza_ids: 이전에 목록에서 내린 보난자 상품의 문서 ID
 
         Returns:
             이벤트 딕셔너리 목록
         """
         # 원본 데이터 오염 방지를 위해 얕은 복사 후 ID 부여
+        existing_bonanza_ids = existing_document_ids(existing_beans)
+        retired_bonanza_ids = retired_bonanza_ids or {}
         prepared_new = []
         for bean in new_beans:
             copied = dict(bean)
-            if not copied.get('id'):
+            number = product_number(copied)
+            if number is not None:
+                copied['id'] = (
+                    existing_bonanza_ids.get(number)
+                    or retired_bonanza_ids.get(number)
+                    or new_document_id(number)
+                )
+            elif not copied.get('id'):
                 copied['id'] = compute_bean_id(copied)
             prepared_new.append(copied)
 
@@ -143,7 +164,7 @@ class BeanEventRecorder:
         # 신규 원두 (과거에 판매중단 이벤트가 있었다면 재입고로 처리)
         for bean in changes.get(CHANGE_TYPE_NEW, []):
             event_type = EVENT_TYPE_NEW
-            if self._was_previously_deleted(bean['id']):
+            if product_number(bean) in retired_bonanza_ids or self._was_previously_deleted(bean['id']):
                 event_type = EVENT_TYPE_RESTORED
             events.append(self._make_event(bean, event_type, old_price_krw=None))
 
@@ -168,7 +189,7 @@ class BeanEventRecorder:
         # 가격 변동 (숫자 가격이 실제로 달라진 경우에만)
         for bean in changes.get(CHANGE_TYPE_UPDATED, []):
             existing = existing_by_id.get(bean['id'], {})
-            old_price = self._price_of(existing)
+            old_price = previous_offer_price(existing, self._price_of(existing))
             new_price = self._price_of(bean)
 
             if old_price is None or new_price is None or old_price == new_price:
@@ -227,9 +248,8 @@ class BeanEventRecorder:
         """
         과거에 판매중단(deleted) 이벤트가 기록된 원두인지 확인
 
-        beans 컬렉션은 재적용 시 문서를 삭제하고 다시 만들기 때문에
-        (scripts/reset_all_active_cafes_from_crawl.mjs) isActive 기반 재입고 감지가
-        동작하지 않습니다. 대신 bean_events 이력을 재입고 판단 근거로 사용합니다.
+        카탈로그에서 삭제된 문서는 다시 수집될 때 bean_events 이력으로 확인합니다.
+        보난자는 상품 번호에 기록해 둔 문서 ID를 먼저 복원합니다.
 
         Args:
             bean_id: 원두 문서 ID
@@ -333,10 +353,13 @@ class BeanEventRecorder:
             logger.warning("크롤 결과가 없어 원두 이벤트 기록을 건너뜁니다")
             return []
 
+        retired_ids = {}
         if existing_beans is None:
             existing_beans = self._fetch_existing_beans(new_beans, brand)
+            if self.is_available():
+                retired_ids = retired_document_ids(self.db, new_beans, existing_document_ids(existing_beans))
 
-        events = self.build_events(new_beans, existing_beans)
+        events = self.build_events(new_beans, existing_beans, retired_ids)
 
         if events and not dry_run:
             self.record(events)

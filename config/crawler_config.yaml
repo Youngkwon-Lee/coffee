@@ -219,8 +219,8 @@ cafes:
       product_list_container: ".shop-content"
       product_item: ".shop-item"
       product_link: "a"
-      product_title: ".item-detail"
-      product_price: ".item-detail"
+      product_title: ".item-detail .shop-title"
+      product_price: ".item-detail .pay"
       product_image: "img"
 
 # 기본 필터링 설정
