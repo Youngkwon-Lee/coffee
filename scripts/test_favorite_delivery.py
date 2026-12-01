@@ -233,7 +233,7 @@ class ScopedTestTests(unittest.TestCase):
             'e2e_uid': 'u', 'e2e_created_at': now, 'detected_at': now,
             'e2e_expires_at': now + timedelta(minutes=30), 'e2e_favorite_created': False,
         }
-        self.db.data['bean_events/' + event['id']] = event
+        self.db.data[f'{alerts.TEST_EVENTS_COLLECTION}/' + event['id']] = event
         self.db.data['users/u'] = {'telegramChatId': 'self-chat'}
         self.db.data['users/other'] = {'telegramChatId': 'other-chat', 'plan': 'premium'}
         for uid in ('u', 'other'):
@@ -291,11 +291,11 @@ class ScopedTestTests(unittest.TestCase):
     def test_wrong_owner_expired_missing_or_non_test_event_never_sends(self):
         for change in [{'e2e_uid': 'other'}, {'is_e2e_test': False}, {'e2e_run_id': 'wrong'}, {'e2e_expires_at': NOW}, {'e2e_created_at': NOW}, {'e2e_favorite_created': 'true'}]:
             event = self.fixture()
-            self.db.data['bean_events/' + event['id']].update(change)
+            self.db.data[f'{alerts.TEST_EVENTS_COLLECTION}/' + event['id']].update(change)
             result, calls = self.run_scoped(event['id'])
             self.assertEqual(result, 1)
             self.assertEqual(calls, [])
-        self.db.data.pop('bean_events/' + event['id'])
+        self.db.data.pop(f'{alerts.TEST_EVENTS_COLLECTION}/' + event['id'])
         self.assertEqual(self.run_scoped(event['id']), (1, []))
 
     def test_current_free_allowance_not_bypassed(self):
@@ -317,7 +317,7 @@ class ScopedTestTests(unittest.TestCase):
     def test_synthetic_favorite_ownership_and_dry_run(self):
         event = self.fixture()
         event.update(bean_id='e2e-favorite-' + self.RUN, e2e_favorite_created=True)
-        self.db.data['bean_events/' + event['id']] = event
+        self.db.data[f'{alerts.TEST_EVENTS_COLLECTION}/' + event['id']] = event
         path = 'users/u/favorites_beans/' + event['bean_id']
         self.db.data[path] = {'is_e2e_test': True, 'e2e_uid': 'u', 'e2e_run_id': self.RUN, 'e2e_created_at': event['e2e_created_at'], 'addedAt': event['e2e_created_at']}
         before = copy.deepcopy(self.db.data)

@@ -35,7 +35,8 @@ test('existing eligible favorite is never written or deleted', async () => {
   const result = await setupFixture(db, 'u', RUN, NOW);
   assert.equal(result.favoriteCreated, false);
   assert.deepEqual(db.rows['users/u/favorites_beans/real'], original['users/u/favorites_beans/real']);
-  assert.equal(db.rows[`bean_events/e2e-${RUN}`].bean_id, 'real');
+  assert.equal(db.rows[`favorite_alert_test_events/e2e-${RUN}`].bean_id, 'real');
+  assert.equal(db.rows[`bean_events/e2e-${RUN}`], undefined);
   await cleanupFixture(db, 'u', RUN);
   assert.deepEqual(db.rows, original);
 });
@@ -65,7 +66,7 @@ test('cleanup checks run/user ownership and preserves other runs and delivery re
   await assert.rejects(cleanupFixture(db, 'wrong-user', RUN), /ownership/);
   assert.deepEqual(db.rows, before);
   await cleanupFixture(db, 'u', RUN);
-  assert.ok(db.rows[`bean_events/e2e-${OTHER}`]);
+  assert.ok(db.rows[`favorite_alert_test_events/e2e-${OTHER}`]);
   assert.ok(db.rows['favorite_deliveries/receipt']);
   assert.ok(db.rows['users/u/favorites_beans/real']);
   assert.equal((await cleanupFixture(db, 'u', RUN)).removed, false);
@@ -83,7 +84,7 @@ test('cleanup refuses replaced or modified synthetic favorite', async () => {
 test('forged event cannot authorize deletion of an existing real favorite', async () => {
   const db = new DB();
   await setupFixture(db, 'u', RUN, NOW);
-  db.rows[`bean_events/e2e-${RUN}`].e2e_favorite_created = true;
+  db.rows[`favorite_alert_test_events/e2e-${RUN}`].e2e_favorite_created = true;
   const before = structuredClone(db.rows);
   await assert.rejects(cleanupFixture(db, 'u', RUN), /path mismatch/);
   assert.deepEqual(db.rows, before);

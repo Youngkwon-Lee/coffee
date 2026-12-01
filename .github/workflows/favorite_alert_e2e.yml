@@ -9,16 +9,14 @@ name: Favorite Alert E2E
 on:
   workflow_dispatch:
     inputs:
-      uid:
-        description: "알림을 받을 사용자 uid (텔레그램 연결된 계정)"
-        required: true
-        type: string
+      send_test:
+        description: "등록된 테스트 계정에만 검증 DM 한 건 발송"
+        default: false
+        type: boolean
 
 jobs:
   e2e:
     runs-on: [self-hosted, coffee-crawler]
-    env:
-      TEST_UID: ${{ inputs.uid }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -42,29 +40,91 @@ jobs:
       - name: Setup Firebase credentials
         env:
           FIREBASE_CREDENTIALS: ${{ secrets.FIREBASE_CREDENTIALS }}
-        run: echo "$FIREBASE_CREDENTIALS" > firebase_credentials.json
+        run: |
+          test -n "$FIREBASE_CREDENTIALS"
+          umask 077
+          credentials="$(mktemp "$RUNNER_TEMP/coffee-alert-e2e.XXXXXX")"
+          printf '%s' "$FIREBASE_CREDENTIALS" > "$credentials"
+          printf 'GOOGLE_APPLICATION_CREDENTIALS=%s\n' "$credentials" >> "$GITHUB_ENV"
+
+      - name: Check the configured test account
+        env:
+          TEST_EMAIL: ${{ secrets.COFFEE_ALERT_TEST_EMAIL }}
+          SEND_TEST: ${{ inputs.send_test }}
+        run: |
+          node --input-type=module <<'JS'
+          import { appendFileSync, readFileSync } from 'node:fs';
+          import { applicationDefault, initializeApp } from 'firebase-admin/app';
+          import { getAuth } from 'firebase-admin/auth';
+          import { getFirestore } from 'firebase-admin/firestore';
+
+          try {
+            const email = process.env.TEST_EMAIL?.trim();
+            if (!email) {
+              throw new Error('COFFEE_ALERT_TEST_EMAIL must name the opted-in recipient.');
+            }
+            const key = JSON.parse(readFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS, 'utf8'));
+            if (key.project_id !== 'coffee-37b81') throw new Error('Service account project mismatch.');
+            const app = initializeApp({ projectId: key.project_id, credential: applicationDefault() });
+            const user = await getAuth(app).getUserByEmail(email);
+            if (user.disabled || !user.emailVerified || !/^[A-Za-z0-9:_-]{1,128}$/.test(user.uid)) {
+              throw new Error('The configured account is not an enabled, verified user.');
+            }
+            const profile = getFirestore(app).collection('users').doc(user.uid);
+            const [profileSnapshot, favorites] = await Promise.all([
+              profile.get(), profile.collection('favorites_beans').count().get(),
+            ]);
+            const linked = Boolean(profileSnapshot.data()?.telegramChatId);
+            console.log(JSON.stringify({ linked, favorites: favorites.data().count }));
+            if (process.env.SEND_TEST !== 'true') process.exit(0);
+            if (process.env.GITHUB_REF !== 'refs/heads/main') throw new Error('Use main for live test delivery.');
+            if (!linked) throw new Error('Telegram must be linked before sending.');
+            console.log(`::add-mask::${user.uid}`);
+            appendFileSync(process.env.GITHUB_ENV, `TEST_UID=${user.uid}\n`);
+          } catch (error) {
+            console.error(error.code === 'auth/user-not-found'
+              ? 'The configured user has not signed in to Coffee.'
+              : error.code ? 'The configured test account could not be verified.' : error.message);
+            process.exitCode = 1;
+          }
+          JS
 
       - name: Allocate unique test run
         id: fixture
+        if: ${{ inputs.send_test }}
         run: node -e 'console.log("run_id=" + require("node:crypto").randomUUID())' >> "$GITHUB_OUTPUT"
 
       - name: Create owned test event (existing eligible favorite preferred)
+        if: ${{ inputs.send_test }}
         env:
-          FIREBASE_SERVICE_ACCOUNT_KEY: ${{ secrets.FIREBASE_CREDENTIALS }}
           TEST_RUN_ID: ${{ steps.fixture.outputs.run_id }}
         run: node scripts/test-favorite-alert-e2e.mjs --uid "$TEST_UID" --run-id "$TEST_RUN_ID" --setup
 
       - name: Send only the scoped test alert
+        if: ${{ inputs.send_test }}
         env:
-          GOOGLE_APPLICATION_CREDENTIALS: firebase_credentials.json
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TEST_RUN_ID: ${{ steps.fixture.outputs.run_id }}
-        run: python scripts/send_favorite_alerts.py --uid "$TEST_UID" --event-id "e2e-$TEST_RUN_ID"
+        run: |
+          set -o pipefail
+          summary="$(mktemp "$RUNNER_TEMP/coffee-alert-summary.XXXXXX")"
+          trap 'rm -f -- "$summary"' EXIT
+          args=(--uid "$TEST_UID" --event-id "e2e-$TEST_RUN_ID")
+          python scripts/send_favorite_alerts.py "${args[@]}" --dry-run 2>&1 | tee "$summary"
+          grep -Fq '"planned": 1' "$summary"
+          python scripts/send_favorite_alerts.py "${args[@]}" 2>&1 | tee "$summary"
+          grep -Fq '"sent": 1' "$summary"
 
       # Delivery receipts are retained; existing favorites are never deleted.
       - name: Cleanup only this run's owned fixtures
         if: ${{ always() && steps.fixture.outputs.run_id != '' }}
         env:
-          FIREBASE_SERVICE_ACCOUNT_KEY: ${{ secrets.FIREBASE_CREDENTIALS }}
           TEST_RUN_ID: ${{ steps.fixture.outputs.run_id }}
         run: node scripts/test-favorite-alert-e2e.mjs --uid "$TEST_UID" --run-id "$TEST_RUN_ID" --cleanup
+
+      - name: Remove temporary Firebase credentials
+        if: ${{ always() && env.GOOGLE_APPLICATION_CREDENTIALS != '' }}
+        run: |
+          case "$GOOGLE_APPLICATION_CREDENTIALS" in
+            "$RUNNER_TEMP"/coffee-alert-e2e.??????) rm -f -- "$GOOGLE_APPLICATION_CREDENTIALS" ;;
+          esac
