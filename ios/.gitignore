@@ -1,0 +1,5 @@
+DerivedData/
+*.xcarchive
+*.ipa
+xcuserdata/
+!KineloCoffee/Assets.xcassets/**/Contents.json
