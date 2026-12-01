@@ -1,0 +1,429 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		2F416C116A883F016FE05036 /* Catalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29FA0BBF52CB5123C366AC9F /* Catalog.swift */; };
+		B73E5D44905C60A65F79845E /* KineloCoffeeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51EBF99786AC7B1A62EA6D7B /* KineloCoffeeApp.swift */; };
+		B7E66EC3A43E79201262B661 /* CatalogFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50CC707EC7551D2D81861B59 /* CatalogFlowTests.swift */; };
+		C835567E650985F185291218 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = E1508EA8F2CD992E0ED13001 /* PrivacyInfo.xcprivacy */; };
+		DEEA675840AC66EC13C5B36D /* Bean.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37B848278E5595C6506FE029 /* Bean.swift */; };
+		F6102271EDE57CC66DFFA0C3 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 305EEAE04DAB6B444099CF79 /* Assets.xcassets */; };
+		F7989739CA4BDCD1D45D0D13 /* CoffeeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FD7D6A0C5765FF6FC67EC16 /* CoffeeStore.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		9832F743D345210F758FEA9A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A55E320AF8AF94792ABEEA78 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B18C2057D04D499164EAF4DF;
+			remoteInfo = KineloCoffee;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		20F361316CCC9E999999D599 /* KineloCoffeeUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = KineloCoffeeUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		29FA0BBF52CB5123C366AC9F /* Catalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Catalog.swift; sourceTree = "<group>"; };
+		305EEAE04DAB6B444099CF79 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		37B848278E5595C6506FE029 /* Bean.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bean.swift; sourceTree = "<group>"; };
+		4D81D1D1190275035951D325 /* KineloCoffee.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = KineloCoffee.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		50CC707EC7551D2D81861B59 /* CatalogFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogFlowTests.swift; sourceTree = "<group>"; };
+		51EBF99786AC7B1A62EA6D7B /* KineloCoffeeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KineloCoffeeApp.swift; sourceTree = "<group>"; };
+		8FD7D6A0C5765FF6FC67EC16 /* CoffeeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoffeeStore.swift; sourceTree = "<group>"; };
+		E1508EA8F2CD992E0ED13001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		0E943B631E06232F5178B954 = {
+			isa = PBXGroup;
+			children = (
+				A4C75655FB1014539348562D /* KineloCoffee */,
+				38B4907514E1FE0A442078BA /* KineloCoffeeUITests */,
+				B8FD22EB6E155B8D5A729A82 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		38B4907514E1FE0A442078BA /* KineloCoffeeUITests */ = {
+			isa = PBXGroup;
+			children = (
+				50CC707EC7551D2D81861B59 /* CatalogFlowTests.swift */,
+			);
+			path = KineloCoffeeUITests;
+			sourceTree = "<group>";
+		};
+		A4C75655FB1014539348562D /* KineloCoffee */ = {
+			isa = PBXGroup;
+			children = (
+				305EEAE04DAB6B444099CF79 /* Assets.xcassets */,
+				37B848278E5595C6506FE029 /* Bean.swift */,
+				29FA0BBF52CB5123C366AC9F /* Catalog.swift */,
+				8FD7D6A0C5765FF6FC67EC16 /* CoffeeStore.swift */,
+				51EBF99786AC7B1A62EA6D7B /* KineloCoffeeApp.swift */,
+				E1508EA8F2CD992E0ED13001 /* PrivacyInfo.xcprivacy */,
+			);
+			path = KineloCoffee;
+			sourceTree = "<group>";
+		};
+		B8FD22EB6E155B8D5A729A82 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				4D81D1D1190275035951D325 /* KineloCoffee.app */,
+				20F361316CCC9E999999D599 /* KineloCoffeeUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		18CA9CFA160E3BC37440174D /* KineloCoffeeUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 90D4A427A7ADD44851C8D563 /* Build configuration list for PBXNativeTarget "KineloCoffeeUITests" */;
+			buildPhases = (
+				4549774ED19EDCFCE99FD66C /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				23C28AEEB5B978AB6DA5EB72 /* PBXTargetDependency */,
+			);
+			name = KineloCoffeeUITests;
+			packageProductDependencies = (
+			);
+			productName = KineloCoffeeUITests;
+			productReference = 20F361316CCC9E999999D599 /* KineloCoffeeUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		B18C2057D04D499164EAF4DF /* KineloCoffee */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CBE7EA13EB861BDCCE9227EC /* Build configuration list for PBXNativeTarget "KineloCoffee" */;
+			buildPhases = (
+				772E2B9133F9FBC4ACA683EE /* Sources */,
+				168E77D46B8975CA9A2566B3 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = KineloCoffee;
+			packageProductDependencies = (
+			);
+			productName = KineloCoffee;
+			productReference = 4D81D1D1190275035951D325 /* KineloCoffee.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A55E320AF8AF94792ABEEA78 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					18CA9CFA160E3BC37440174D = {
+						TestTargetID = B18C2057D04D499164EAF4DF;
+					};
+				};
+			};
+			buildConfigurationList = FCCE905D347F634AE293F144 /* Build configuration list for PBXProject "KineloCoffee" */;
+			developmentRegion = ko;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				ko,
+			);
+			mainGroup = 0E943B631E06232F5178B954;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = B8FD22EB6E155B8D5A729A82 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				B18C2057D04D499164EAF4DF /* KineloCoffee */,
+				18CA9CFA160E3BC37440174D /* KineloCoffeeUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		168E77D46B8975CA9A2566B3 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F6102271EDE57CC66DFFA0C3 /* Assets.xcassets in Resources */,
+				C835567E650985F185291218 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		4549774ED19EDCFCE99FD66C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B7E66EC3A43E79201262B661 /* CatalogFlowTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		772E2B9133F9FBC4ACA683EE /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DEEA675840AC66EC13C5B36D /* Bean.swift in Sources */,
+				2F416C116A883F016FE05036 /* Catalog.swift in Sources */,
+				F7989739CA4BDCD1D45D0D13 /* CoffeeStore.swift in Sources */,
+				B73E5D44905C60A65F79845E /* KineloCoffeeApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		23C28AEEB5B978AB6DA5EB72 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B18C2057D04D499164EAF4DF /* KineloCoffee */;
+			targetProxy = 9832F743D345210F758FEA9A /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		1388DA578847283BC9C2D53B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Kinelo Coffee";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = kr.co.kinelo.coffee;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		1A352772562C7F781E93C0CF /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Kinelo Coffee";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = kr.co.kinelo.coffee;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		28DFA160274BCBBC2123AADF /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		492CE531C9DF054FAD579A55 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		914F4DFF6CCB2F3B5CA96A71 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = kr.co.kinelo.coffee.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = KineloCoffee;
+			};
+			name = Release;
+		};
+		AED296689972A53550EDD748 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = kr.co.kinelo.coffee.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = KineloCoffee;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		90D4A427A7ADD44851C8D563 /* Build configuration list for PBXNativeTarget "KineloCoffeeUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AED296689972A53550EDD748 /* Debug */,
+				914F4DFF6CCB2F3B5CA96A71 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		CBE7EA13EB861BDCCE9227EC /* Build configuration list for PBXNativeTarget "KineloCoffee" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1388DA578847283BC9C2D53B /* Debug */,
+				1A352772562C7F781E93C0CF /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		FCCE905D347F634AE293F144 /* Build configuration list for PBXProject "KineloCoffee" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				492CE531C9DF054FAD579A55 /* Debug */,
+				28DFA160274BCBBC2123AADF /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A55E320AF8AF94792ABEEA78 /* Project object */;
+}
