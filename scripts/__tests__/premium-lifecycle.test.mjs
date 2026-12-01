@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { activatePayment, calculateExpiry, paymentDocumentId, transitionRequest } from '../lib/premium.mjs';
+import { activatePayment, calculateExpiry, inspectPilot, paymentDocumentId, transitionRequest } from '../lib/premium.mjs';
 import { premiumState, isPremium, timestampMillis, parsePremiumRequest, PREMIUM_PRICE_KRW, PREMIUM_PERIOD_DAYS } from '../../src/lib/premium.ts';
 
 const NOW = new Date('2026-10-02T00:00:00Z');
@@ -16,12 +16,27 @@ class MemoryDb {
     };
     this.queue = Promise.resolve();
   }
-  collection(name) { return { doc: id => ({ path: `${name}/${id}`, id }) }; }
+  collection(name) {
+    return {
+      doc: id => ({ path: `${name}/${id}`, id }),
+      where: (field, op, value) => {
+        assert.equal(op, '==');
+        return { select: () => ({ name, field, value }) };
+      },
+    };
+  }
   runTransaction(fn) {
     const run = this.queue.then(async () => {
       const staged = structuredClone(this.rows);
       const result = await fn({
-        get: async ref => ({ exists: Boolean(staged[ref.path]), data: () => structuredClone(staged[ref.path]) }),
+        get: async ref => {
+          if (ref.path) return { exists: Boolean(staged[ref.path]), data: () => structuredClone(staged[ref.path]) };
+          const docs = Object.entries(staged)
+            .filter(([path, row]) => path.startsWith(`${ref.name}/`) && row[ref.field] === ref.value)
+            .map(([path, row]) => ({ id: path.split('/').at(-1), data: () => structuredClone(row) }));
+          return { docs };
+        },
+        set: (ref, data) => { staged[ref.path] = structuredClone(data); },
         create: (ref, data) => { if (staged[ref.path]) throw new Error('already exists'); staged[ref.path] = structuredClone(data); },
         update: (ref, data) => { if (!staged[ref.path]) throw new Error('missing'); staged[ref.path] = { ...staged[ref.path], ...structuredClone(data) }; },
       });
@@ -130,4 +145,53 @@ test('request transition dry-run, activation preparation and repeated transition
   assert.equal(db.rows['premium_requests/u'].status, 'awaiting_payment');
   assert.equal((await transitionRequest(db, 'u', REQUEST, 'awaiting_payment', { apply: true })).duplicate, true);
   await assert.rejects(transitionRequest(db, 'u', 'wrong', 'declined'), /ID/);
+});
+
+function sixApplicants() {
+  const db = new MemoryDb();
+  delete db.rows['users/u'];
+  const sample = db.rows['premium_requests/u'];
+  delete db.rows['premium_requests/u'];
+  for (let i = 0; i < 6; i++) {
+    const uid = `pilot-${i}`;
+    db.rows[`users/${uid}`] = { plan: 'free', telegramChatId: 'test' };
+    db.rows[`premium_requests/${uid}`] = { ...sample, uid, requestId: `request-${i}`, status: 'pending' };
+  }
+  return db;
+}
+
+test('only five payment reservations succeed even when six applicants are prepared together', async () => {
+  const db = sixApplicants();
+  const results = await Promise.allSettled(Array.from({ length: 6 }, (_, i) =>
+    transitionRequest(db, `pilot-${i}`, `request-${i}`, 'awaiting_payment', { apply: true, now: NOW })));
+  assert.equal(results.filter(result => result.status === 'fulfilled').length, 5);
+  assert.match(results.find(result => result.status === 'rejected').reason.message, /5자리/);
+  assert.equal(db.rows['premium_requests/pilot-5'].status, 'pending');
+  assert.deepEqual(await inspectPilot(db), { capacity: 5, paid: 0, awaitingPayment: 5, available: 0 });
+});
+
+test('an unpaid cancellation opens a seat and a paid renewal keeps its original seat', async () => {
+  const db = sixApplicants();
+  for (let i = 0; i < 5; i++) {
+    await transitionRequest(db, `pilot-${i}`, `request-${i}`, 'awaiting_payment', { apply: true, now: NOW });
+  }
+  const paid = input({ uid: 'pilot-0', requestId: 'request-0' });
+  await activatePayment(db, paid, { apply: true, now: NOW });
+  await transitionRequest(db, 'pilot-1', 'request-1', 'cancelled', { apply: true, now: NOW });
+  assert.deepEqual(await inspectPilot(db), { capacity: 5, paid: 1, awaitingPayment: 3, available: 1 });
+  await transitionRequest(db, 'pilot-5', 'request-5', 'awaiting_payment', { apply: true, now: NOW });
+  db.rows['premium_requests/pilot-0'] = { ...db.rows['premium_requests/pilot-0'], requestId: 'renewal', status: 'pending' };
+  await transitionRequest(db, 'pilot-0', 'renewal', 'awaiting_payment', { apply: true, now: NOW });
+  await activatePayment(db, { ...paid, requestId: 'renewal', reference: 'renewal-transaction' }, { apply: true, now: NOW });
+  assert.deepEqual(await inspectPilot(db), { capacity: 5, paid: 1, awaitingPayment: 4, available: 0 });
+});
+
+test('readback counts legacy paid customers and outstanding transfers without changing data', async () => {
+  const db = new MemoryDb();
+  db.rows['premium_payments/confirmed-one'] = { uid: 'previous-buyer', requestId: 'old-one', verification: 'operator_confirmed' };
+  db.rows['premium_payments/confirmed-renewal'] = { uid: 'previous-buyer', requestId: 'old-two', verification: 'operator_confirmed' };
+  db.rows['users/manual'] = { plan: 'premium' };
+  const before = structuredClone(db.rows);
+  assert.deepEqual(await inspectPilot(db), { capacity: 5, paid: 1, awaitingPayment: 1, available: 3 });
+  assert.deepEqual(db.rows, before);
 });

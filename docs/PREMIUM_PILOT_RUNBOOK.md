@@ -22,12 +22,15 @@ CLI는 기본 dry-run이다. 다음 명령은 설명 예시이며 이 작업에�
 node scripts/grant-premium.mjs --help
 node scripts/grant-premium.mjs --requests
 node scripts/grant-premium.mjs --list
+node scripts/grant-premium.mjs --pilot-status
 ```
 
 `--list`는 권한 목록이다. 매출·결제 고객 집계가 아니다. `--requests` 출력은 개인정보를 포함할 수 있으므로 공개 로그에 게시하지 않는다.
 
+첫 파일럿은 서로 다른 고객 5명까지 운영한다. 입금 대기로 전환할 때 한 자리를 배정하고, 입금이 확인되면 같은 자리를 결제 고객으로 기록한다. 여섯 번째 신청은 대기 상태로 남는다. 결제 고객의 갱신은 기존 자리를 사용한다. 미입금을 확인하고 신청을 취소하거나 거절하면 배정한 자리를 다시 사용할 수 있다. `--pilot-status`는 결제 확인 인원, 입금 대기 인원, 남은 자리만 표시한다.
+
 1. 신청의 uid/requestId와 텔레그램 연결, 상품 조건을 확인한다. 운영자가 실제 제공할 결제 안내와 조건을 준비한다.
-2. 아래 동작을 dry-run으로 검토한 뒤 승인된 운영 시에만 `--apply`를 붙여 awaiting_payment로 전환한다. CLI는 메시지를 보내지 않는다. 실제 결제 안내 발송은 별도 승인된 채널에서 수행한다.
+2. 아래 동작을 dry-run으로 검토한 뒤 승인된 운영 시에만 `--apply`를 붙여 awaiting_payment로 전환한다. 자리 배정이 반영된 신청에 실제 결제 안내를 보낸다. CLI는 메시지를 보내지 않는다. 실제 결제 안내 발송은 별도 승인된 채널에서 수행한다.
 
 ```sh
 node scripts/grant-premium.mjs --uid UID --request-id REQUEST_UUID --status awaiting_payment
