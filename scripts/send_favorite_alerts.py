@@ -34,6 +34,7 @@ logger = setup_logger(name='coffee_crawler.favorite_alerts')
 FREE_PLAN_FAVORITE_LIMIT = 3
 PREMIUM_PLAN = 'premium'
 DELIVERIES_COLLECTION = 'favorite_deliveries'
+TEST_EVENTS_COLLECTION = 'favorite_alert_test_events'
 CLAIM_SECONDS = 120
 MAX_ATTEMPTS = 3
 TEST_EVENT_PATTERN = re.compile(r'e2e-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}')
@@ -97,7 +98,7 @@ def fetch_scoped_test(db, uid, event_id, now=None):
     validate_test_scope(uid, event_id)
     now = now or datetime.now(timezone.utc)
     user = db.collection('users').document(uid).get()
-    event = db.collection(BEAN_EVENTS_COLLECTION).document(event_id).get()
+    event = db.collection(TEST_EVENTS_COLLECTION).document(event_id).get()
     data = event.to_dict() or {}
     data['id'] = event_id
     created = to_epoch(data.get('e2e_created_at'))

@@ -10,6 +10,7 @@ import { isPremium } from '../src/lib/premium.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const UID = /^[A-Za-z0-9:_-]{1,128}$/;
+const TEST_EVENTS_COLLECTION = 'favorite_alert_test_events';
 export function validateScope(uid, runId) {
   if (typeof uid !== 'string' || !UID.test(uid) || typeof runId !== 'string' || !UUID.test(runId)) {
     throw new Error('A valid --uid and lowercase UUIDv4 --run-id are required.');
@@ -38,7 +39,7 @@ export async function setupFixture(db, uid, runId, now = new Date()) {
   const { eventId, favoriteId } = validateScope(uid, runId);
   if (!Number.isFinite(now.getTime())) throw new Error('Invalid fixture creation time.');
   const userRef = db.collection('users').doc(uid);
-  const eventRef = db.collection('bean_events').doc(eventId);
+  const eventRef = db.collection(TEST_EVENTS_COLLECTION).doc(eventId);
   return db.runTransaction(async tx => {
     const [user, existing, favorites] = await Promise.all([
       tx.get(userRef), tx.get(eventRef), tx.get(userRef.collection('favorites_beans')),
@@ -70,7 +71,7 @@ export async function setupFixture(db, uid, runId, now = new Date()) {
 
 export async function cleanupFixture(db, uid, runId) {
   const { eventId, favoriteId } = validateScope(uid, runId);
-  const eventRef = db.collection('bean_events').doc(eventId);
+  const eventRef = db.collection(TEST_EVENTS_COLLECTION).doc(eventId);
   return db.runTransaction(async tx => {
     const event = await tx.get(eventRef);
     if (!event.exists) return { eventId, removed: false, favoriteRemoved: false };

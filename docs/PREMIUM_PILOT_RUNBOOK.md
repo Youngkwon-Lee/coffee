@@ -107,4 +107,6 @@ python scripts/send_favorite_alerts.py --uid UID --event-id e2e-RUN_ID
 node scripts/test-favorite-alert-e2e.mjs --uid UID --run-id RUN_ID --cleanup
 ```
 
-`--uid`와 `--event-id`는 반드시 함께 사용하며, 소유권·현재 플랜·30분 유효 시간을 통과한 이벤트 1건에만 적용된다. 일반 일일 발송 및 자동 재시도는 테스트 이벤트를 제외한다. 수동 E2E workflow도 같은 범위를 사용하며 스케줄을 추가하지 않는다.
+`--uid`와 `--event-id`는 반드시 함께 사용하며, 소유권·현재 플랜·30분 유효 시간을 통과한 이벤트 1건에만 적용된다. 테스트 이벤트는 관리자 전용 `favorite_alert_test_events`에 보관하고 정리한다.
+
+수동 E2E workflow는 수신에 동의한 본인 계정의 이메일을 `COFFEE_ALERT_TEST_EMAIL` Actions secret에서 읽고, 기본 실행은 연결 여부와 즐겨찾기 개수만 확인한다. `main`에서 `send_test`를 켜면 계획이 한 건일 때만 발송하며, Telegram이 성공을 반환한 한 건을 확인한다.
