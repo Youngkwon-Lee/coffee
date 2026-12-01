@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /** Operator tool. Defaults to read-only planning; never contacts users or a bank. */
 import admin from 'firebase-admin';
-import { activatePayment, transitionRequest } from './lib/premium.mjs';
+import { activatePayment, inspectPilot, transitionRequest } from './lib/premium.mjs';
 
 const args = process.argv.slice(2);
 const options = new Map();
-const flags = new Set(['help', 'apply', 'requests', 'list', 'revoke']);
+const flags = new Set(['help', 'apply', 'requests', 'list', 'pilot-status', 'revoke']);
 const values = new Set(['uid', 'request-id', 'status', 'payment-reference', 'amount', 'confirmed-at']);
 const has = name => options.has(name);
 const arg = name => options.get(name);
@@ -27,14 +27,14 @@ async function main() {
   parseOptions();
   if (has('help') || args.length === 0) {
     console.log(`Node 24 required. Every mutation defaults to dry-run; add --apply only after review.
---requests | --list
+--requests | --list | --pilot-status
 --uid UID --request-id ID --status awaiting_payment|declined|cancelled
 --uid UID --request-id ID --payment-reference REF --amount 2900 --confirmed-at ISO
 --uid UID --revoke
 No automatic payments. One confirmed reference grants 30 days, preserving remaining paid time.`);
     return;
   }
-  if (['requests', 'list', 'revoke', 'status', 'payment-reference'].filter(has).length !== 1) throw new Error('한 번에 하나의 동작만 지정하세요. --help 참조');
+  if (['requests', 'list', 'pilot-status', 'revoke', 'status', 'payment-reference'].filter(has).length !== 1) throw new Error('한 번에 하나의 동작만 지정하세요. --help 참조');
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
   const serviceAccount = raw ? JSON.parse(raw) : null;
   const projectId = 'coffee-37b81';
@@ -45,6 +45,10 @@ No automatic payments. One confirmed reference grants 30 days, preserving remain
   admin.initializeApp({ projectId, credential: serviceAccount ? admin.credential.cert(serviceAccount) : admin.credential.applicationDefault() });
   const db = admin.firestore();
   const apply = has('apply');
+  if (has('pilot-status')) {
+    console.log(JSON.stringify(await inspectPilot(db), null, 2));
+    return;
+  }
   if (has('requests')) {
     const snap = await db.collection('premium_requests').where('status', 'in', ['pending', 'awaiting_payment']).get();
     for (const row of snap.docs) console.log(JSON.stringify({ uid: row.id, ...row.data() }));
