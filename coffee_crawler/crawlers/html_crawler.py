@@ -5,6 +5,7 @@ HTML 파싱 크롤러
 주로 프릳츠와 같은 커피 브랜드의 웹사이트를 대상으로 합니다.
 """
 
+import json
 import re
 import logging
 import time
@@ -15,7 +16,8 @@ from urllib.parse import urljoin, urlparse
 # Load EasyOCR only when a permitted image actually requires OCR.
 
 from coffee_crawler.crawlers.base_crawler import BaseCrawler
-from coffee_crawler.models.bean import Bean
+from coffee_crawler.models.bean import Bean, parse_price_krw
+from coffee_crawler.utils.bonanza import product_number
 
 # 로거 설정
 logger = logging.getLogger(__name__)
@@ -235,9 +237,32 @@ class HtmlCrawler(BaseCrawler):
             if price:
                 break
         else:
-            # 가격 선택자가 실패한 경우, 상품 카드 전체 텍스트에서 fallback 추출
-            price = self._extract_price(item_soup.get_text(" ", strip=True))
-        
+            if self.cafe_id != 'bonanza':
+                # 가격 선택자가 실패한 경우, 상품 카드 전체 텍스트에서 fallback 추출
+                price = self._extract_price(item_soup.get_text(" ", strip=True))
+
+        offer_fields = {}
+        if self.cafe_id == 'bonanza':
+            if not product_number({'brand': self.cafe.name, 'link': product_url}):
+                return None
+            try:
+                offer = json.loads(item_soup.get('data-product-properties') or '{}')
+            except ValueError:
+                offer = {}
+            if not isinstance(offer, dict):
+                offer = {}
+            title_element = item_soup.select_one(self.selectors['product_title'])
+            title = str(offer.get('name') or (title_element.get_text() if title_element else '')).strip()
+            price = parse_price_krw(offer.get('price')) or price
+            if not title or not price:
+                return None
+
+            regular_price = parse_price_krw(offer.get('original_price'))
+            if regular_price is not None:
+                offer_fields['regular_price_krw'] = regular_price
+                if price < regular_price:
+                    offer_fields['sale_price_krw'] = price
+
         # 이미지 추출
         image_urls = []
         if 'product_image' in self.selectors:
@@ -295,7 +320,7 @@ class HtmlCrawler(BaseCrawler):
         # Bean 객체 생성
         bean = Bean(**bean_data)
         
-        return bean.to_dict()
+        return {**bean.to_dict(), **offer_fields}
     
     def _fetch_product_detail(self, product_url: str) -> Optional[Dict[str, Any]]:
         """

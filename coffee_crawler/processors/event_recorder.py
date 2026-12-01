@@ -5,7 +5,7 @@
 Firestore `bean_events` 컬렉션에 영속화합니다.
 
 `bean_events` 문서 구조:
-    bean_id       : beans 컬렉션 문서 ID (md5(name_brand_url)[:16])
+    bean_id       : beans 컬렉션 문서 ID
     brand         : 브랜드명
     name          : 원두명
     type          : 'new' | 'restored' | 'deleted' | 'price_change'
@@ -21,6 +21,12 @@ import logging
 from typing import Any, Dict, List, Optional
 
 from coffee_crawler.models.bean import parse_price_krw
+from coffee_crawler.utils.bonanza import (
+    existing_document_ids,
+    new_document_id,
+    previous_offer_price,
+    product_number,
+)
 from coffee_crawler.processors.change_detector import (
     CHANGE_TYPE_DELETED,
     CHANGE_TYPE_NEW,
@@ -63,7 +69,7 @@ def compute_bean_id(bean: Dict[str, Any]) -> str:
     beans 컬렉션 문서 ID 계산
 
     firebase_client.add_bean / scripts/reset_all_active_cafes_from_crawl.mjs와
-    동일한 규칙(md5(name_brand_url)[:16])을 사용합니다.
+    동일한 규칙을 사용합니다. 보난자는 고정 상품 번호 기반입니다.
 
     Args:
         bean: 원두 데이터
@@ -71,6 +77,9 @@ def compute_bean_id(bean: Dict[str, Any]) -> str:
     Returns:
         문서 ID 문자열
     """
+    number = product_number(bean)
+    if number is not None:
+        return new_document_id(number)
     url = bean.get('url') or bean.get('link') or ''
     id_string = f"{bean.get('name', '')}_{bean.get('brand', '')}_{url}"
     return hashlib.md5(id_string.encode('utf-8')).hexdigest()[:16]
@@ -125,10 +134,14 @@ class BeanEventRecorder:
             이벤트 딕셔너리 목록
         """
         # 원본 데이터 오염 방지를 위해 얕은 복사 후 ID 부여
+        existing_bonanza_ids = existing_document_ids(existing_beans)
         prepared_new = []
         for bean in new_beans:
             copied = dict(bean)
-            if not copied.get('id'):
+            number = product_number(copied)
+            if number is not None:
+                copied['id'] = existing_bonanza_ids.get(number) or new_document_id(number)
+            elif not copied.get('id'):
                 copied['id'] = compute_bean_id(copied)
             prepared_new.append(copied)
 
@@ -168,7 +181,7 @@ class BeanEventRecorder:
         # 가격 변동 (숫자 가격이 실제로 달라진 경우에만)
         for bean in changes.get(CHANGE_TYPE_UPDATED, []):
             existing = existing_by_id.get(bean['id'], {})
-            old_price = self._price_of(existing)
+            old_price = previous_offer_price(existing, self._price_of(existing))
             new_price = self._price_of(bean)
 
             if old_price is None or new_price is None or old_price == new_price:

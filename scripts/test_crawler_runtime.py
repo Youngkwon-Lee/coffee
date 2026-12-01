@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import Mock, patch
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'coffee_crawler/crawlers/html_crawler.py'
+sys.path.insert(0, str(ROOT))
 
 class FakeBase:
     def __init__(self, cafe_id, config):
@@ -23,13 +24,10 @@ class RuntimeTests(unittest.TestCase):
         self.requests.get = Mock(side_effect=AssertionError('Real HTTP is forbidden'))
         base = types.ModuleType('coffee_crawler.crawlers.base_crawler')
         base.BaseCrawler = FakeBase
-        bean = types.ModuleType('coffee_crawler.models.bean')
-        bean.Bean = type('Bean', (), {})
         soup = types.ModuleType('bs4'); soup.BeautifulSoup = Mock()
         self.modules = patch.dict(sys.modules, {
             'easyocr': self.easy, 'requests': self.requests, 'bs4': soup,
             'coffee_crawler.crawlers.base_crawler': base,
-            'coffee_crawler.models.bean': bean,
         })
         self.modules.start(); self.addCleanup(self.modules.stop)
         spec = importlib.util.spec_from_file_location('synthetic_html', SOURCE)

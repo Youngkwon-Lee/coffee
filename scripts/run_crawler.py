@@ -28,6 +28,7 @@ from datetime import datetime, date
 sys.path.append(os.path.abspath(os.path.dirname(os.path.dirname(__file__))))
 
 from coffee_crawler.utils.config_loader import load_crawler_config
+from coffee_crawler.utils.bonanza import existing_document_ids, product_number
 from coffee_crawler.utils.logger import setup_logger
 from coffee_crawler.utils.notification import get_notification_system
 
@@ -239,10 +240,14 @@ def run_crawler(cafe_id: str, dry_run: bool = False, test_mode: bool = False, ou
                 firebase_client = FirebaseClient()
                 
                 if firebase_client.is_available():
+                    legacy_ids = (
+                        existing_document_ids(firebase_client.get_beans_by_cafe(cafe_name, active_only=False))
+                        if cafe_id == 'bonanza' else {}
+                    )
                     saved_count = 0
                     for bean in unique_beans:
                         try:
-                            if firebase_client.add_bean(bean):
+                            if firebase_client.add_bean(bean, document_id=legacy_ids.get(product_number(bean))):
                                 saved_count += 1
                         except Exception as e:
                             logger.error(f"원두 정보 저장 실패: {e}")
