@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
+import argparse
 import json
-import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -13,7 +13,7 @@ PLACEHOLDER_TOKENS = ('placeholder', 'example.com', 'placehold.co', 'via.placeho
 CONFIG_PATH = Path(__file__).resolve().parent.parent / 'config' / 'crawler_config.yaml'
 
 
-def expected_brands():
+def expected_brands(cafe_id=None):
     """설정에서 active=true인 카페의 label 목록.
 
     산출물에 등장한 브랜드만 검사하면, 한 카페가 통째로 실패해 0건이 되었을 때
@@ -28,21 +28,24 @@ def expected_brands():
         return None
     cafes = cfg.get('cafes') or {}
     return {
-        str(c.get('label') or cafe_id).strip()
-        for cafe_id, c in cafes.items()
-        if c.get('active')
+        str(c.get('label') or configured_id).strip()
+        for configured_id, c in cafes.items()
+        if c.get('active') and (cafe_id is None or cafe_id == configured_id)
     }
 
 
 def main():
-    if len(sys.argv) < 2:
-        print('Usage: python scripts/validate_crawl_output.py <crawl-json> [--allow-zero brand1,brand2]')
+    parser = argparse.ArgumentParser(description='Validate collected coffee products.')
+    parser.add_argument('path', type=Path)
+    parser.add_argument('--cafe', help='Validate the products of one active cafe by ID.')
+    parser.add_argument('--allow-zero', default='', help='Comma-separated brands allowed to be absent.')
+    args = parser.parse_args()
+    path = args.path
+    allow_zero = {brand.strip() for brand in args.allow_zero.split(',') if brand.strip()}
+    expected = expected_brands(args.cafe)
+    if args.cafe and not expected:
+        print(f'❌ active cafe not found in configuration: {args.cafe}')
         return 1
-
-    path = Path(sys.argv[1])
-    allow_zero = set()
-    if len(sys.argv) >= 4 and sys.argv[2] == '--allow-zero':
-        allow_zero = {x.strip() for x in sys.argv[3].split(',') if x.strip()}
 
     if not path.exists():
         print(f'❌ output not found: {path}')
@@ -58,11 +61,16 @@ def main():
     total = len(rows)
 
     for idx, row in enumerate(rows):
+        if not isinstance(row, dict):
+            issues['unknown'].append(f'row#{idx}: not a product object')
+            continue
         brand = str(row.get('brand') or '').strip() or 'unknown'
         name = str(row.get('name') or '').strip()
         link = str(row.get('link') or row.get('url') or row.get('product_url') or '').strip()
         by_brand[brand] += 1
 
+        if args.cafe and (brand not in expected or row.get('cafe_id') != args.cafe):
+            issues[brand].append(f'row#{idx}: does not belong to cafe {args.cafe}')
         if not name:
             issues[brand].append(f'row#{idx}: missing name')
         if not link:
@@ -75,7 +83,6 @@ def main():
     zero_brands = sorted([brand for brand in allow_zero if by_brand.get(brand, 0) == 0])
 
     # 설정상 활성인데 산출물에 한 건도 없는 브랜드 = 수집이 멈춘 것.
-    expected = expected_brands()
     missing = sorted(
         b for b in (expected or set())
         if by_brand.get(b, 0) == 0 and b not in allow_zero
@@ -97,7 +104,6 @@ def main():
         for brand in missing:
             print(f'  - {brand}')
         print('  크롤러가 조용히 실패했을 가능성이 높다. 의도된 중단이면 --allow-zero로 넘긴다.')
-        return 1
 
     if expected is None:
         print('\n⚠️  crawler_config.yaml을 읽지 못해 누락 검사를 건너뛴다(PyYAML 미설치 또는 파일 없음).')
@@ -108,6 +114,8 @@ def main():
             print(f'- {brand}: {len(msgs)} issue(s)')
             for msg in msgs[:10]:
                 print(f'  - {msg}')
+
+    if missing or bad:
         return 1
 
     print('\n✅ validation passed')
