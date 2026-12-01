@@ -248,10 +248,12 @@ cafes:
   oats:
     label: "오츠커피"
     type: "html"
-    url: "https://oatscoffee.kr/product/list.html?cate_no=24"
+    # COFFEE 카테고리에는 캡슐·콜드브루·드립백도 함께 표시된다.
+    url: "https://oatscoffee.kr/product/list.html?cate_no=29"
     schedule: "0 0 * * 1"
     active: true
     encoding: "utf-8"
+    include_keywords: ["whole bean"]
     selectors:
       product_list_container: ".prdList"
       product_item: ".prdList > li"

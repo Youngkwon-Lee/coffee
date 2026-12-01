@@ -84,7 +84,7 @@ def load_filter_keywords():
     return filters.get("exclude_keywords") or filters.get("exclude") or []
 
 
-def make_crawler():
+def make_crawler(cafe_id, config):
     """실제 BaseCrawler의 필터 경로를 그대로 쓴다 — 로직을 복제하면 의미가 없다."""
     from coffee_crawler.crawlers.base_crawler import BaseCrawler
 
@@ -92,7 +92,33 @@ def make_crawler():
         def _crawl_impl(self, test_mode: bool = False):
             return []
 
-    return Probe("fritz", {"name": "테스트", "url": "https://example.com"})
+    return Probe(cafe_id, config)
+
+
+def check_oats_filter(config):
+    if config.get("url") != "https://oatscoffee.kr/product/list.html?cate_no=29":
+        return "오츠커피가 공식몰 COFFEE 카테고리를 사용해야 합니다."
+
+    bean_names = [
+        "OATSCOFFEE WHOLE BEAN 250G",
+        "OATSCOFFEE WHOLE BEAN 500G",
+        "OATSCOFFEE WHOLE BEAN 1KG (ONLY SAN)",
+    ]
+    other_names = [
+        "OATSCOFFEE CAPSULE (10EA)",
+        "OATSCOFFEE COLDBREW 300ML",
+        "OATSCOFFEE DRIPBAG BOX (5EA)",
+        "OATSLIFE x ENZOBLUES Logo Big Shopper Bag Red",
+        "OATSLIFE x ENZOBLUES Soft Two-Way Warmer Lemon",
+        "OATSLIFE x ENZOBLUES Essential Fleece Jogger Pants Navy",
+        "OATSLIFE WORK PANTS NAVY",
+    ]
+    crawler = make_crawler("oats", config)
+    rows = crawler._filter_results([{"name": name} for name in bean_names + other_names])
+    kept = [row["name"] for row in rows]
+    if kept != bean_names:
+        return f"오츠커피 원두 분류 오류: {kept}"
+    return None
 
 
 def main() -> int:
@@ -108,6 +134,11 @@ def main() -> int:
         failures.append(selector_failure)
     else:
         print("프릳츠 상품 링크 fixture 2개 확인")
+    oats_failure = check_oats_filter(cfg["cafes"]["oats"])
+    if oats_failure:
+        failures.append(oats_failure)
+    else:
+        print("오츠커피 원두 3개 유지, 다른 상품 7개 제외")
     filters = cfg.get("filters", {}) or {}
     if "exclude_keywords" not in filters:
         failures.append(
@@ -120,7 +151,7 @@ def main() -> int:
         failures.append(f"제외 키워드가 {len(keywords)}개뿐입니다 (최소 20개 기대).")
 
     # 2. 크롤러가 필터를 실제로 로드했는지. 빈 목록은 전부 통과시킨다.
-    crawler = make_crawler()
+    crawler = make_crawler("fritz", {"name": "테스트", "url": "https://example.com"})
     if not crawler.exclude_keywords:
         failures.append(
             "BaseCrawler가 제외 키워드를 로드하지 못했습니다 (빈 목록). "
