@@ -19,6 +19,11 @@ on:
         required: false
         default: ''
         type: string
+      data_only:
+        description: 'Skip events and notifications. Validate on any branch, update Firestore on main only.'
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   crawl-validate-and-apply:
@@ -34,9 +39,12 @@ jobs:
       # 자체 러너에서는 벙커컴퍼니도 정상 수집된다(GitHub IP 차단이 원인이었음).
       # 예외를 비워 두어야 수집이 멈추면 즉시 빨갛게 뜬다.
       ALLOW_ZERO_BRANDS: ""
+      SPECIFIC_CAFE: ${{ inputs.specific_cafe }}
+      CRAWL_OUTPUT: ${{ inputs.specific_cafe && format('data/beans_{0}.json', inputs.specific_cafe) || inputs.test_mode && 'data/beans_test.json' || 'data/beans_production.json' }}
+      APPLY_CRAWL: ${{ !inputs.test_mode && (!inputs.data_only || github.ref == 'refs/heads/main') }}
       # 텔레그램 발행/알림 (미설정 시 관련 스텝 자동 스킵)
-      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-      TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+      TELEGRAM_BOT_TOKEN: ${{ !inputs.data_only && secrets.TELEGRAM_BOT_TOKEN || '' }}
+      TELEGRAM_CHANNEL_ID: ${{ !inputs.data_only && secrets.TELEGRAM_CHANNEL_ID || '' }}
 
     steps:
     - name: Checkout repository
@@ -84,6 +92,7 @@ jobs:
       run: python scripts/test_crawler_runtime.py
 
     - name: Setup Firebase credentials
+      if: ${{ !inputs.data_only || env.APPLY_CRAWL == 'true' }}
       env:
         FIREBASE_CREDENTIALS: ${{ secrets.FIREBASE_CREDENTIALS }}
       run: |
@@ -100,59 +109,50 @@ jobs:
     - name: Check bean filter
       run: python scripts/test_bean_filter.py
 
-    - name: Run coffee crawler (all cafes, dry-run artifact only)
-      if: ${{ github.event.inputs.specific_cafe == '' }}
+    - name: Run coffee crawler (dry-run artifact)
       env:
-        GOOGLE_APPLICATION_CREDENTIALS: "firebase_credentials.json"
+        DATA_ONLY: ${{ inputs.data_only == true }}
+        TEST_MODE: ${{ inputs.test_mode == true }}
+        DISABLE_FIREBASE: ${{ inputs.data_only == true }}
+        GOOGLE_APPLICATION_CREDENTIALS: ${{ !inputs.data_only && 'firebase_credentials.json' || '' }}
         GITHUB_ACTIONS: "true"
       run: |
-        if [ "${{ github.event.inputs.test_mode }}" = "true" ]; then
-          python scripts/run_crawler.py --all --test --notify --dry-run --output data/beans_test.json
-        else
-          python scripts/run_crawler.py --all --notify --dry-run --output data/beans_production.json \
-            --record-events --events-output data/bean_events.json
+        case "$SPECIFIC_CAFE" in
+          *[!a-z0-9_-]*) echo '::error::Invalid cafe ID'; exit 1 ;;
+        esac
+        args=(--all)
+        if [ -n "$SPECIFIC_CAFE" ]; then
+          args=(--cafe "$SPECIFIC_CAFE")
         fi
-    
-    - name: Run coffee crawler (specific cafe, dry-run artifact only)
-      if: ${{ github.event.inputs.specific_cafe != '' }}
-      env:
-        GOOGLE_APPLICATION_CREDENTIALS: "firebase_credentials.json"
-        GITHUB_ACTIONS: "true"
-      run: |
-        if [ "${{ github.event.inputs.test_mode }}" = "true" ]; then
-          python scripts/run_crawler.py --cafe ${{ github.event.inputs.specific_cafe }} --test --notify --dry-run --output data/beans_${{ github.event.inputs.specific_cafe }}.json
-        else
-          python scripts/run_crawler.py --cafe ${{ github.event.inputs.specific_cafe }} --notify --dry-run --output data/beans_${{ github.event.inputs.specific_cafe }}.json \
-            --record-events --events-output data/bean_events.json
+        if [ "$TEST_MODE" = 'true' ]; then
+          args+=(--test)
         fi
+        if [ "$DATA_ONLY" != 'true' ]; then
+          args+=(--notify)
+          if [ "$TEST_MODE" != 'true' ]; then
+            args+=(--record-events --events-output data/bean_events.json)
+          fi
+        fi
+        python scripts/run_crawler.py "${args[@]}" --dry-run --output "$CRAWL_OUTPUT"
 
     # 일부 카페가 실패해도 나머지 정상 데이터는 반영해야 한다. 여기서 job을 끊으면
     # 멀쩡한 로스터리 10곳까지 갱신이 멈춰 오히려 데이터가 더 낡는다.
-    # 결과는 continue-on-error로 받아두고 마지막 단계에서 job을 실패시킨다.
+    # 정기 수집은 반영 후 실패를 남기고, 수동 복구는 검증 실패 시 반영 전에 멈춘다.
     - name: Validate crawl output
       id: validate
-      continue-on-error: true
+      continue-on-error: ${{ !inputs.data_only }}
       run: |
-        if [ "${{ github.event.inputs.specific_cafe }}" = "" ]; then
-          TARGET="data/beans_production.json"
-          if [ "${{ github.event.inputs.test_mode }}" = "true" ]; then
-            TARGET="data/beans_test.json"
-          fi
-          python scripts/validate_crawl_output.py "$TARGET" --allow-zero "$ALLOW_ZERO_BRANDS"
+        if [ -z "$SPECIFIC_CAFE" ]; then
+          python scripts/validate_crawl_output.py "$CRAWL_OUTPUT" --allow-zero "$ALLOW_ZERO_BRANDS"
         else
-          TARGET="data/beans_${{ github.event.inputs.specific_cafe }}.json"
-          python scripts/validate_crawl_output.py "$TARGET"
+          python scripts/validate_crawl_output.py "$CRAWL_OUTPUT" --cafe "$SPECIFIC_CAFE"
         fi
 
     # 산출물이 통째로 비었을 때만 반영을 막는다. 그건 전면 장애라 덮어쓰면 위험하다.
     - name: Guard against empty crawl
-      if: ${{ github.event.inputs.test_mode != 'true' }}
+      if: ${{ env.APPLY_CRAWL == 'true' }}
       run: |
-        TARGET="data/beans_production.json"
-        if [ -n "${{ github.event.inputs.specific_cafe }}" ]; then
-          TARGET="data/beans_${{ github.event.inputs.specific_cafe }}.json"
-        fi
-        COUNT=$(python -c "import json,sys; print(len(json.load(open('$TARGET', encoding='utf-8'))))")
+        COUNT=$(python -c 'import json, sys; print(len(json.load(open(sys.argv[1], encoding="utf-8"))))' "$CRAWL_OUTPUT")
         echo "crawl rows: $COUNT"
         if [ "$COUNT" -eq 0 ]; then
           echo "::error::크롤 결과가 0건이다. Firestore 반영을 중단한다."
@@ -160,25 +160,26 @@ jobs:
         fi
 
     - name: Apply validated crawl to Firestore (all cafes)
-      if: ${{ github.event.inputs.test_mode != 'true' && github.event.inputs.specific_cafe == '' }}
+      if: ${{ env.APPLY_CRAWL == 'true' && env.SPECIFIC_CAFE == '' }}
       run: |
-        node scripts/reset_all_active_cafes_from_crawl.mjs data/beans_production.json
+        node scripts/reset_all_active_cafes_from_crawl.mjs "$CRAWL_OUTPUT"
 
     - name: Apply validated crawl to Firestore (specific cafe)
-      if: ${{ github.event.inputs.test_mode != 'true' && github.event.inputs.specific_cafe != '' }}
+      if: ${{ env.APPLY_CRAWL == 'true' && env.SPECIFIC_CAFE != '' }}
       run: |
         BRAND=$(python - <<'PY'
+        import os
         import yaml
         cfg = yaml.safe_load(open('config/crawler_config.yaml', encoding='utf-8'))
-        cafe = "${{ github.event.inputs.specific_cafe }}"
+        cafe = os.environ['SPECIFIC_CAFE']
         print(cfg['cafes'][cafe]['label'])
         PY
         )
-        node scripts/reset_single_brand_from_crawl.mjs data/beans_${{ github.event.inputs.specific_cafe }}.json "$BRAND"
+        node scripts/reset_single_brand_from_crawl.mjs "$CRAWL_OUTPUT" "$BRAND"
 
     # 무료 유입 엔진: 텔레그램 공개 채널에 신상/재입고/가격 인하 다이제스트 발행
     - name: Publish Telegram channel digest
-      if: ${{ github.event.inputs.test_mode != 'true' && env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHANNEL_ID != '' }}
+      if: ${{ !inputs.data_only && !inputs.test_mode && env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHANNEL_ID != '' }}
       continue-on-error: true
       run: |
         if [ -f "data/bean_events.json" ]; then
@@ -192,12 +193,12 @@ jobs:
     # 잘못 만료시키면 돈 낸 사람의 알림이 끊긴다. 보내기 전에 확인한다.
     # (continue-on-error를 두지 않는다. 판정이 깨졌으면 보내지 않는 편이 낫다.)
     - name: Check premium resolution
-      if: ${{ github.event.inputs.test_mode != 'true' }}
+      if: ${{ !inputs.data_only && !inputs.test_mode }}
       run: python scripts/test_premium_resolve.py
 
     # 유료 상품: 즐겨찾기 원두 재입고/가격 변동 DM
     - name: Send favorite bean alerts
-      if: ${{ github.event.inputs.test_mode != 'true' && env.TELEGRAM_BOT_TOKEN != '' }}
+      if: ${{ !inputs.data_only && !inputs.test_mode && env.TELEGRAM_BOT_TOKEN != '' }}
       continue-on-error: true
       env:
         GOOGLE_APPLICATION_CREDENTIALS: "firebase_credentials.json"
@@ -249,7 +250,7 @@ jobs:
     
     - name: Send Notion summary
       id: notion_sync
-      if: always()
+      if: ${{ always() && !inputs.data_only }}
       env:
         NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
         NOTION_DB_ID: ${{ secrets.NOTION_DB_ID }}
@@ -270,7 +271,7 @@ jobs:
         retention-days: 30
     
     - name: Send Discord notification
-      if: always()
+      if: ${{ always() && !inputs.data_only }}
       env:
         DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
         DISCORD_THREAD_ID: ${{ secrets.DISCORD_THREAD_ID }}
