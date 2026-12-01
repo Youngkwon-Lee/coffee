@@ -50,14 +50,21 @@ struct CatalogClient {
         let fields: [String: Field]
 
         var bean: Bean? {
+            let legacyPrice = fields["price"]?.text.flatMap {
+                Int($0.replacingOccurrences(of: #"[,₩원\s]"#, with: "", options: .regularExpression))
+            }
+            let prices = [fields["price_krw"]?.integer, fields["price"]?.integer, legacyPrice]
             guard fields["isSample"]?.booleanValue != true,
                   fields["isActive"]?.booleanValue != false,
                   fields["active"]?.booleanValue != false,
                   let brand = fields["brand"]?.text, let title = fields["name"]?.text,
-                  let price = fields["price"]?.integer, price > 0,
+                  let price = prices.compactMap({ $0 }).first(where: { $0 > 0 }),
                   let id = name.split(separator: "/").last.map(String.init) else { return nil }
             let url = (fields["link"]?.text ?? fields["url"]?.text).flatMap(URL.init(string:))
-            let link = url.flatMap { $0.scheme == "https" && $0.host != nil && $0.user == nil ? $0 : nil }
+            let link = url.flatMap {
+                fields["linkStatus"]?.text?.lowercased() != "dead" &&
+                $0.scheme == "https" && $0.host != nil && $0.user == nil ? $0 : nil
+            }
             let stamp = fields["lastUpdated"]?.timestampValue
             let date = stamp.flatMap { try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse($0) }
                 ?? stamp.flatMap { try? Date.ISO8601FormatStyle().parse($0) }
