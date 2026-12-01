@@ -28,7 +28,7 @@ from datetime import datetime, date
 sys.path.append(os.path.abspath(os.path.dirname(os.path.dirname(__file__))))
 
 from coffee_crawler.utils.config_loader import load_crawler_config
-from coffee_crawler.utils.bonanza import existing_document_ids, product_number
+from coffee_crawler.utils.bonanza import existing_document_ids, product_number, retired_document_ids
 from coffee_crawler.utils.logger import setup_logger
 from coffee_crawler.utils.notification import get_notification_system
 
@@ -244,6 +244,8 @@ def run_crawler(cafe_id: str, dry_run: bool = False, test_mode: bool = False, ou
                         existing_document_ids(firebase_client.get_beans_by_cafe(cafe_name, active_only=False))
                         if cafe_id == 'bonanza' else {}
                     )
+                    if cafe_id == 'bonanza':
+                        legacy_ids.update(retired_document_ids(firebase_client.db, unique_beans, legacy_ids))
                     saved_count = 0
                     for bean in unique_beans:
                         try:

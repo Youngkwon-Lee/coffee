@@ -2,7 +2,7 @@ import fs from 'fs';
 import crypto from 'crypto';
 import { initializeApp, cert, applicationDefault } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
-import { crawlBeanWrites } from './lib/crawl-bean-identity.mjs';
+import { applyCrawlBeanWrites } from './lib/crawl-bean-identity.mjs';
 
 // firestore.rules가 beans 쓰기를 admin/system 클레임으로 제한하므로 Admin SDK 필수
 const credPath = process.env.GOOGLE_APPLICATION_CREDENTIALS || 'firebase_credentials.json';
@@ -81,24 +81,7 @@ for (const brand of brands) {
   const backupPath = `reports/${brand.replace(/[^a-zA-Z0-9가-힣]+/g, '_')}-backup-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
   fs.writeFileSync(backupPath, JSON.stringify(existingRows, null, 2));
 
-  const writes = crawlBeanWrites(newRows, existingSnap.docs);
-  const retainedIds = new Set(writes.map(({ existingId }) => existingId).filter(Boolean));
-
-  let batch = db.batch();
-  let ops = 0;
-  let batches = 0;
-  for (const d of existingSnap.docs) {
-    if (retainedIds.has(d.id)) continue;
-    batch.delete(db.collection('beans').doc(d.id));
-    ops++;
-    if (ops >= 400) { await batch.commit(); batch = db.batch(); ops = 0; batches++; }
-  }
-  for (const { id, row } of writes) {
-    batch.set(db.collection('beans').doc(id), row);
-    ops++;
-    if (ops >= 400) { await batch.commit(); batch = db.batch(); ops = 0; batches++; }
-  }
-  if (ops > 0) { await batch.commit(); batches++; }
+  const { batches } = await applyCrawlBeanWrites(db, newRows, existingSnap.docs);
 
   const verifySnap = await db.collection('beans').where('brand', '==', brand).get();
   const verifyRows = verifySnap.docs.map((d) => ({ id: d.id, ...d.data() }));

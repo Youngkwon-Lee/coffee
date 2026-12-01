@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 
+const RETIRED_PRODUCT_IDS = 'bonanza_product_ids';
+
 function bonanzaNumber(bean) {
   if (bean.brand !== '보난자') return null;
   try {
@@ -12,20 +14,81 @@ function bonanzaNumber(bean) {
   }
 }
 
-export function crawlBeanWrites(rows, existingDocs) {
-  const bonanzaIds = new Map();
+function existingBonanzaIds(existingDocs) {
+  const ids = new Map();
   for (const doc of existingDocs) {
     const number = bonanzaNumber(doc.data());
-    if (number !== null) bonanzaIds.set(number, doc.id);
+    if (number !== null) ids.set(number, doc.id);
   }
+  return ids;
+}
 
+export function crawlBeanWrites(rows, existingDocs, retiredIds = new Map()) {
+  const bonanzaIds = existingBonanzaIds(existingDocs);
   return rows.map((row) => {
     const number = bonanzaNumber(row);
     const key = number === null
       ? `${row.name || ''}_${row.brand || ''}_${row.url || row.link || ''}`
       : `bonanza:${number}`;
     const existingId = bonanzaIds.get(number);
-    const id = existingId || createHash('md5').update(key).digest('hex').slice(0, 16);
+    const id = existingId || retiredIds.get(number) || createHash('md5').update(key).digest('hex').slice(0, 16);
     return { id, row, existingId };
   });
+}
+
+async function loadRetiredIds(db, rows, existingIds) {
+  const numbers = [...new Set(rows.map(bonanzaNumber))]
+    .filter((number) => number !== null && !existingIds.has(number));
+  if (!numbers.length) return new Map();
+
+  const collection = db.collection(RETIRED_PRODUCT_IDS);
+  const docs = await db.getAll(...numbers.map((number) => collection.doc(number)));
+  return new Map(docs.filter((doc) => doc.exists).map((doc) => {
+    const id = doc.data().bean_id;
+    if (typeof id !== 'string' || !/^[0-9a-f]{16}$/.test(id)) {
+      throw new Error(`Invalid Bonanza document ID for product ${doc.id}`);
+    }
+    return [doc.id, id];
+  }));
+}
+
+export async function applyCrawlBeanWrites(db, rows, existingDocs) {
+  const existingIds = existingBonanzaIds(existingDocs);
+  const incomingNumbers = new Set(rows.map(bonanzaNumber));
+  const retiredIds = await loadRetiredIds(db, rows, existingIds);
+  const writes = crawlBeanWrites(rows, existingDocs, retiredIds);
+  const retainedIds = new Set(writes.map(({ existingId }) => existingId).filter(Boolean));
+  const beans = db.collection('beans');
+  let batch = db.batch();
+  let ops = 0;
+  let batches = 0;
+  let deleted = 0;
+
+  async function commit() {
+    await batch.commit();
+    batch = db.batch();
+    ops = 0;
+    batches++;
+  }
+
+  for (const doc of existingDocs) {
+    if (retainedIds.has(doc.id)) continue;
+    const number = bonanzaNumber(doc.data());
+    if (number !== null && !incomingNumbers.has(number) && existingIds.get(number) === doc.id) {
+      // The lookup must survive the same commit that removes the public product.
+      batch.set(db.collection(RETIRED_PRODUCT_IDS).doc(number), { bean_id: doc.id });
+      ops++;
+    }
+    batch.delete(beans.doc(doc.id));
+    ops++;
+    deleted++;
+    if (ops >= 400) await commit();
+  }
+  for (const { id, row } of writes) {
+    batch.set(beans.doc(id), row);
+    ops++;
+    if (ops >= 400) await commit();
+  }
+  if (ops) await commit();
+  return { batches, deleted };
 }

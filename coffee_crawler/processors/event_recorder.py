@@ -26,6 +26,7 @@ from coffee_crawler.utils.bonanza import (
     new_document_id,
     previous_offer_price,
     product_number,
+    retired_document_ids,
 )
 from coffee_crawler.processors.change_detector import (
     CHANGE_TYPE_DELETED,
@@ -121,7 +122,8 @@ class BeanEventRecorder:
     def build_events(
         self,
         new_beans: List[Dict[str, Any]],
-        existing_beans: List[Dict[str, Any]]
+        existing_beans: List[Dict[str, Any]],
+        retired_bonanza_ids: Optional[Dict[str, str]] = None,
     ) -> List[Dict[str, Any]]:
         """
         변경 감지 결과로부터 이벤트 목록 생성
@@ -129,18 +131,24 @@ class BeanEventRecorder:
         Args:
             new_beans: 새로 크롤링된 원두 목록
             existing_beans: Firestore에 저장된 기존 원두 목록 (id 포함)
+            retired_bonanza_ids: 이전에 목록에서 내린 보난자 상품의 문서 ID
 
         Returns:
             이벤트 딕셔너리 목록
         """
         # 원본 데이터 오염 방지를 위해 얕은 복사 후 ID 부여
         existing_bonanza_ids = existing_document_ids(existing_beans)
+        retired_bonanza_ids = retired_bonanza_ids or {}
         prepared_new = []
         for bean in new_beans:
             copied = dict(bean)
             number = product_number(copied)
             if number is not None:
-                copied['id'] = existing_bonanza_ids.get(number) or new_document_id(number)
+                copied['id'] = (
+                    existing_bonanza_ids.get(number)
+                    or retired_bonanza_ids.get(number)
+                    or new_document_id(number)
+                )
             elif not copied.get('id'):
                 copied['id'] = compute_bean_id(copied)
             prepared_new.append(copied)
@@ -156,7 +164,7 @@ class BeanEventRecorder:
         # 신규 원두 (과거에 판매중단 이벤트가 있었다면 재입고로 처리)
         for bean in changes.get(CHANGE_TYPE_NEW, []):
             event_type = EVENT_TYPE_NEW
-            if self._was_previously_deleted(bean['id']):
+            if product_number(bean) in retired_bonanza_ids or self._was_previously_deleted(bean['id']):
                 event_type = EVENT_TYPE_RESTORED
             events.append(self._make_event(bean, event_type, old_price_krw=None))
 
@@ -240,9 +248,8 @@ class BeanEventRecorder:
         """
         과거에 판매중단(deleted) 이벤트가 기록된 원두인지 확인
 
-        beans 컬렉션은 재적용 시 문서를 삭제하고 다시 만들기 때문에
-        (scripts/reset_all_active_cafes_from_crawl.mjs) isActive 기반 재입고 감지가
-        동작하지 않습니다. 대신 bean_events 이력을 재입고 판단 근거로 사용합니다.
+        카탈로그에서 삭제된 문서는 다시 수집될 때 bean_events 이력으로 확인합니다.
+        보난자는 상품 번호에 기록해 둔 문서 ID를 먼저 복원합니다.
 
         Args:
             bean_id: 원두 문서 ID
@@ -346,10 +353,13 @@ class BeanEventRecorder:
             logger.warning("크롤 결과가 없어 원두 이벤트 기록을 건너뜁니다")
             return []
 
+        retired_ids = {}
         if existing_beans is None:
             existing_beans = self._fetch_existing_beans(new_beans, brand)
+            if self.is_available():
+                retired_ids = retired_document_ids(self.db, new_beans, existing_document_ids(existing_beans))
 
-        events = self.build_events(new_beans, existing_beans)
+        events = self.build_events(new_beans, existing_beans, retired_ids)
 
         if events and not dry_run:
             self.record(events)

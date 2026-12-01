@@ -4,12 +4,13 @@
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import TestCase, main
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import yaml
 
 from coffee_crawler.crawlers.html_crawler import HtmlCrawler
 from coffee_crawler.processors.event_recorder import BeanEventRecorder, compute_bean_id
+from coffee_crawler.utils.bonanza import retired_document_ids
 
 
 CONFIG = Path(__file__).resolve().parents[1] / 'config' / 'crawler_config.yaml'
@@ -81,6 +82,28 @@ class BonanzaQualityTests(TestCase):
         [offer] = self.crawl(card())
         self.assertEqual(compute_bean_id(offer), compute_bean_id(dict(offer, name='Renamed')))
         self.assertNotEqual(compute_bean_id(offer), compute_bean_id(dict(offer, link=LINK.replace('496', '538'))))
+
+    def test_reappearance_emits_one_event_for_the_original_favorite(self):
+        [product] = self.crawl(card())
+        companion = dict(product, link=LINK.replace('496', '538'))
+        companion['id'] = compute_bean_id(companion)
+        active = dict(product, id=LEGACY_ID)
+        [event] = self.recorder.build_events([companion], [active, companion])
+        self.assertEqual((event['type'], event['bean_id']), ('deleted', LEGACY_ID))
+        self.assertEqual(self.recorder.build_events([companion], [companion]), [])
+
+        db = Mock()
+        collection = db.collection.return_value
+        collection.document.side_effect = lambda number: number
+        db.get_all.return_value = [
+            SimpleNamespace(id='496', exists=True, to_dict=lambda: {'bean_id': LEGACY_ID})
+        ]
+        retired_ids = retired_document_ids(db, [product, companion], {'538': companion['id']})
+        db.get_all.assert_called_once_with(['496'])
+        db.collection.assert_called_once_with('bonanza_product_ids')
+        [reappearance] = self.recorder.build_events([product, companion], [companion], retired_ids)
+        self.assertEqual((reappearance['type'], reappearance['bean_id']), ('restored', LEGACY_ID))
+        self.assertEqual(self.recorder.build_events([product, companion], [active, companion], retired_ids), [])
 
 
 if __name__ == '__main__':
