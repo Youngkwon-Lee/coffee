@@ -45,6 +45,7 @@ class HtmlCrawler(BaseCrawler):
         
         # 기본 설정
         self.product_list_url = config.get('url', '')
+        self.additional_list_urls = config.get('additional_list_urls', [])
         self.page_delay = config.get('page_delay', 1.0)
         self.selectors = config.get('selectors', {})
         self.encoding = config.get('encoding', 'utf-8')  # 인코딩 설정 추가
@@ -117,15 +118,29 @@ class HtmlCrawler(BaseCrawler):
         Returns:
             수집된 원두 정보 목록
         """
-        self.logger.info(f"HTML 크롤링 시작: {self.product_list_url}")
+        if not self.additional_list_urls and not self.selectors.get('canonical_product_path'):
+            return self._crawl_list(self.product_list_url, test_mode) or []
+
+        products_by_url = {}
+        for list_url in [self.product_list_url, *self.additional_list_urls]:
+            products = self._crawl_list(list_url, test_mode)
+            if products is None:
+                # A missing category must not silently remove its existing products.
+                return []
+            for product in products:
+                products_by_url.setdefault(product['link'], product)
+        return list(products_by_url.values())
+
+    def _crawl_list(self, list_url: str, test_mode: bool) -> Optional[List[Dict[str, Any]]]:
+        self.logger.info(f"HTML 크롤링 시작: {list_url}")
         
         # 상품 목록 페이지 요청 (인코딩 설정 추가)
         headers = {'Accept-Charset': self.encoding}
-        response, success = self._safe_request(self.product_list_url, headers=headers)
+        response, success = self._safe_request(list_url, headers=headers)
         
         if not success:
             self.logger.error("상품 목록 페이지 요청 실패")
-            return []
+            return None
         
         # HTML 파싱 (인코딩 명시)
         try:
@@ -142,8 +157,11 @@ class HtmlCrawler(BaseCrawler):
                 product_items = product_container.select(self.selectors['product_item'])
             
             if not product_items:
+                empty_text = self.selectors.get('empty_list_text')
+                if empty_text and empty_text in soup.get_text(' ', strip=True):
+                    return []
                 self.logger.warning("상품 항목을 찾을 수 없음")
-                return []
+                return None
                 
             self.logger.info(f"상품 항목 수: {len(product_items)}")
             
@@ -159,7 +177,7 @@ class HtmlCrawler(BaseCrawler):
             for i, item in enumerate(product_items):
                 try:
                     self.logger.debug(f"상품 항목 처리 중: {i+1}/{len(product_items)}")
-                    bean_info = self._parse_product_item(item)
+                    bean_info = self._parse_product_item(item, list_url)
                     if bean_info:
                         # 상세 정보 추출이 필요한 경우
                         if self.selectors.get('fetch_product_detail', False):
@@ -176,13 +194,13 @@ class HtmlCrawler(BaseCrawler):
                     self.logger.error(f"상품 항목 파싱 중 오류 발생: {e}", exc_info=True)
                     continue
             
-            return results
+            return results or None
             
         except Exception as e:
             self.logger.error(f"HTML 파싱 중 오류 발생: {e}", exc_info=True)
-            return []
+            return None
     
-    def _parse_product_item(self, item_soup) -> Optional[Dict[str, Any]]:
+    def _parse_product_item(self, item_soup, list_url: Optional[str] = None) -> Optional[Dict[str, Any]]:
         """
         상품 항목 파싱
         
@@ -211,14 +229,29 @@ class HtmlCrawler(BaseCrawler):
             self.logger.warning("상품 링크를 찾을 수 없음")
             return None
         
+        list_url = list_url or self.product_list_url
         # 상대 URL을 절대 URL로 변환
         product_url = link_elem.get('href', '')
         if product_url and not (product_url.startswith('http://') or product_url.startswith('https://')):
-            product_url = urljoin(self.product_list_url, product_url)
+            product_url = urljoin(list_url, product_url)
+
+        canonical_path = self.selectors.get('canonical_product_path')
+        if canonical_path:
+            parsed = urlparse(product_url)
+            origin = urlparse(list_url)
+            if parsed.scheme != 'https' or parsed.netloc != origin.netloc:
+                return None
+            # Drop category/tracking context and keep the store's own product number.
+            match = re.search(self.selectors['product_number_pattern'], parsed.path + '?' + parsed.query)
+            if not match:
+                return None
+            product_url = urljoin(list_url, canonical_path.format(match.group(1)))
         
         # 제목 추출
         title_elem = item_soup.select_one(self.selectors['product_title'])
         if not title_elem:
+            if canonical_path:
+                return None
             title_elem = link_elem  # 링크 텍스트를 제목으로 사용
         # 카페24 목록은 상품명을 <img alt>에만 담는다. img의 get_text()는 빈 문자열이라
         # 그대로 두면 제목 없음으로 전부 걸러진다.
@@ -233,13 +266,18 @@ class HtmlCrawler(BaseCrawler):
         price = 0
         # 첫 일치가 "판매가" 같은 라벨인 경우가 흔하다(카페24). 숫자가 나올 때까지 훑는다.
         for price_elem in item_soup.select(self.selectors['product_price']):
-            price = self._extract_price(price_elem.get_text().strip())
+            price_text = price_elem.get_text().strip()
+            if canonical_path and not re.search(r'₩|원$', price_text):
+                continue
+            price = self._extract_price(price_text)
             if price:
                 break
-        else:
-            if self.cafe_id != 'bonanza':
-                # 가격 선택자가 실패한 경우, 상품 카드 전체 텍스트에서 fallback 추출
-                price = self._extract_price(item_soup.get_text(" ", strip=True))
+        if not price and self.cafe_id != 'bonanza' and not canonical_path:
+            # 가격 선택자가 실패한 경우, 상품 카드 전체 텍스트에서 fallback 추출
+            price = self._extract_price(item_soup.get_text(" ", strip=True))
+
+        if canonical_path and (not title or not price):
+            return None
 
         offer_fields = {}
         if self.cafe_id == 'bonanza':
@@ -285,7 +323,7 @@ class HtmlCrawler(BaseCrawler):
                     img_url = img_url_match.group(1) if img_url_match else ''
                 
                 if img_url and not (img_url.startswith('http://') or img_url.startswith('https://')):
-                    img_url = urljoin(self.product_list_url, img_url)
+                    img_url = urljoin(list_url, img_url)
                 
                 if img_url:
                     image_urls.append(img_url)
