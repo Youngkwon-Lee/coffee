@@ -584,6 +584,78 @@ cafes:
       product_image: ".gl_inner_item_wrap img"
       product_number_pattern: '[?&]no=([0-9]+)(?:&|$)'
       canonical_product_path: "/goods/view?no={}"
+  wondoohouse:
+    label: "원두집"
+    type: "html"
+    # 상위 원두 분류에는 정기배송과 구성 상품도 있어 개별 원두 분류를 사용한다.
+    url: "https://wondoohouse.com/product/list.html?cate_no=106"
+    additional_list_urls:
+      - "https://wondoohouse.com/product/list.html?cate_no=107"
+      - "https://wondoohouse.com/product/list.html?cate_no=108"
+      - "https://wondoohouse.com/product/list.html?cate_no=109"
+      - "https://wondoohouse.com/product/list.html?cate_no=110"
+    active: true
+    pagination_max_pages: 10
+    # 같은 원두와 구매 옵션이 여러 상품번호로 진열되어 있다.
+    deduplicate_same_name_and_price: true
+    selectors:
+      product_list_container: ".xans-product-listnormal .prdList"
+      product_item: ":scope > li.xans-record-"
+      product_link: ".name a"
+      product_title: ".name a > span:last-child"
+      product_price: '.xans-product-listitem > li:has(.title:-soup-contains("판매가")) > span:first-of-type'
+      product_image: 'img[id^="eListPrdImage"]'
+      skip_product_marker: 'img[alt="품절"]'
+      pagination_next: '.xans-product-normalpaging > a[href]:-soup-contains("다음 페이지")'
+      product_number_pattern: '^/product/[^/]+/([0-9]+)/'
+      canonical_product_path: "/product/detail.html?product_no={}"
+  coffeebunker:
+    label: "커피벙커"
+    type: "html"
+    url: "https://cbunker.cafe24.com/product/list.html?cate_no=25"
+    additional_list_urls: ["https://cbunker.cafe24.com/product/list.html?cate_no=24"]
+    active: true
+    selectors:
+      product_list_container: ".xans-product-listnormal .prdList"
+      product_item: ":scope > li.xans-record-"
+      product_link: ".name a"
+      product_title: ".name a > span:last-child"
+      product_price: '.xans-product-listitem > li:has(.title:-soup-contains("판매가")) > span:first-of-type'
+      product_image: 'img[id^="eListPrdImage"]'
+      skip_product_marker: 'img[alt="품절"]'
+      product_number_pattern: '^/product/[^/]+/([0-9]+)/'
+      canonical_product_path: "/product/detail.html?product_no={}"
+  latincoffee:
+    label: "라틴커피"
+    type: "html"
+    url: "https://latincoffee.kr/31"
+    additional_list_urls: ["https://latincoffee.kr/42"]
+    active: true
+    selectors:
+      product_list_container: ".shop-content"
+      product_item: ".shop-item"
+      product_link: 'a[href*="idx="]'
+      product_title: ".item-pay h2"
+      product_price: ".item-pay .pay"
+      product_image: ".shop-item-thumb img"
+      skip_product_marker: ".prod_icon.sold_out"
+      product_number_pattern: '[?&]idx=([0-9]+)(?:&|$)'
+      canonical_product_path: "/shop_view/?idx={}"
+  sparrowcoffee:
+    label: "참새커피"
+    type: "html"
+    url: "https://sparrowcoffee.co.kr/product/list.html?cate_no=25"
+    active: true
+    selectors:
+      product_list_container: ".xans-product-listnormal .prdList"
+      product_item: ":scope > li.xans-record-"
+      product_link: ".name a"
+      product_title: ".name a"
+      product_price: '.xans-product-listitem > li:has(.title:-soup-contains("판매가")) > span:first-of-type'
+      product_image: 'img[id^="eListPrdImage"]'
+      skip_product_marker: 'img[alt="품절"]'
+      product_number_pattern: '[?&]product_no=([0-9]+)(?:&|$)'
+      canonical_product_path: "/product/detail.html?product_no={}"
 filters:
   # 키 이름은 반드시 `exclude_keywords`. base_crawler가 읽는 이름이다.
   # (`exclude`로만 두면 제외 목록이 빈 채로 굿즈가 전부 원두로 저장된다.)
