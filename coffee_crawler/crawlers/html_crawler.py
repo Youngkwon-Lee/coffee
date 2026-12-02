@@ -237,12 +237,16 @@ class HtmlCrawler(BaseCrawler):
 
         canonical_path = self.selectors.get('canonical_product_path')
         if canonical_path:
-            parsed = urlparse(product_url)
-            origin = urlparse(list_url)
-            if parsed.scheme != 'https' or parsed.netloc != origin.netloc:
-                return None
-            # Drop category/tracking context and keep the store's own product number.
-            match = re.search(self.selectors['product_number_pattern'], parsed.path + '?' + parsed.query)
+            number_attribute = self.selectors.get('product_number_attribute')
+            if number_attribute:
+                reference = link_elem.get(number_attribute, '')
+            else:
+                parsed = urlparse(product_url)
+                if parsed.scheme != 'https' or parsed.netloc != urlparse(list_url).netloc:
+                    return None
+                reference = parsed.path + '?' + parsed.query
+            # Use the store's own product number, independent of category or tracking context.
+            match = re.search(self.selectors['product_number_pattern'], reference)
             if not match:
                 return None
             product_url = urljoin(list_url, canonical_path.format(match.group(1)))
@@ -264,12 +268,17 @@ class HtmlCrawler(BaseCrawler):
         
         # 가격 추출
         price = 0
+        price_attribute = self.selectors.get('product_price_attribute')
         # 첫 일치가 "판매가" 같은 라벨인 경우가 흔하다(카페24). 숫자가 나올 때까지 훑는다.
         for price_elem in item_soup.select(self.selectors['product_price']):
-            price_text = price_elem.get_text().strip()
-            if canonical_path and not re.search(r'₩|원$', price_text):
-                continue
-            price = self._extract_price(price_text)
+            if price_attribute:
+                price_text = price_elem.get(price_attribute, '')
+                if price_text.isdecimal():
+                    price = int(price_text)
+            else:
+                price_text = price_elem.get_text().strip()
+                if not canonical_path or re.search(r'₩|원$', price_text):
+                    price = self._extract_price(price_text)
             if price:
                 break
         if not price and self.cafe_id != 'bonanza' and not canonical_path:
