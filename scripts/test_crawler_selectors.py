@@ -107,6 +107,51 @@ class SelectorTests(unittest.TestCase):
         with patch.object(crawler, '_crawl_list', side_effect=[first, None]):
             self.assertEqual(crawler._crawl_impl(), [])
 
+    def test_coffeeplace_follows_next_page_past_sold_out_products(self):
+        from coffee_crawler.crawlers.html_crawler import HtmlCrawler
+
+        def page(number, next_href, sold_out=False):
+            marker = '<img alt="품절">' if sold_out else ''
+            return SimpleNamespace(text=f'''
+                <div class="xans-product-listnormal">
+                  <ul class="prdList">
+                    <li class="xans-record-">
+                      <div class="description">
+                        <p class="name"><a href="/product/bean/{number}/category/47/">
+                          <span class="title">상품명 :</span><span>싱글오리진 {number}</span>
+                        </a></p>
+                        <ul class="xans-product-listitem">
+                          <li><strong class="title">판매가 :</strong><span>15,000원</span></li>
+                        </ul>
+                        {marker}
+                      </div>
+                    </li>
+                  </ul>
+                </div>
+                <div class="xans-product-normalpaging"><a href="{next_href}">다음 페이지</a></div>
+            ''')
+
+        config = {**self.config['cafes']['coffeeplace'], 'additional_list_urls': [], 'page_delay': 0}
+        crawler = HtmlCrawler('coffeeplace', config)
+        first = page(1, '?cate_no=47&amp;page=2')
+        second = page(2, '?cate_no=47&amp;page=3', sold_out=True)
+        last = page(3, '#none')
+        with patch.object(crawler, '_safe_request', side_effect=[(p, True) for p in (first, second, last)]) as request:
+            rows = crawler.crawl()
+        self.assertEqual([call.args[0] for call in request.call_args_list], [
+            config['url'], config['url'] + '&page=2', config['url'] + '&page=3',
+        ])
+        self.assertEqual([(row['link'], row['price_krw']) for row in rows], [
+            ('https://coffeeplace.kr/product/detail.html?product_no=1', 15000),
+            ('https://coffeeplace.kr/product/detail.html?product_no=3', 15000),
+        ])
+
+        with patch.object(crawler, '_safe_request', side_effect=[(first, True), (None, False)]):
+            self.assertEqual(crawler._crawl_impl(), [])
+        with patch.object(crawler, '_safe_request', return_value=(page(1, 'https://example.org/'), True)) as request:
+            self.assertEqual(crawler._crawl_impl(), [])
+        request.assert_called_once()
+
     def test_suan_reads_public_whole_bean_purchase_cards(self):
         from coffee_crawler.crawlers.html_crawler import HtmlCrawler
 
