@@ -132,6 +132,35 @@ class HtmlCrawler(BaseCrawler):
         return list(products_by_url.values())
 
     def _crawl_list(self, list_url: str, test_mode: bool) -> Optional[List[Dict[str, Any]]]:
+        max_pages = 1 if test_mode else self.config.get('pagination_max_pages', 1)
+        list_origin = urlparse(list_url).netloc
+        seen_pages = set()
+        products = []
+
+        for _ in range(max_pages):
+            seen_pages.add(list_url)
+            rows, next_href = self._crawl_list_page(list_url, test_mode)
+            if rows is None:
+                return None
+            products.extend(rows)
+            if not next_href:
+                return products
+
+            next_url = urljoin(list_url, next_href)
+            parsed = urlparse(next_url)
+            if parsed.scheme != 'https' or parsed.netloc != list_origin or parsed.fragment or next_url in seen_pages:
+                self.logger.error("유효하지 않은 다음 목록 페이지: %s", next_url)
+                return None
+            if len(seen_pages) < max_pages:
+                time.sleep(self.page_delay)
+            list_url = next_url
+
+        self.logger.error("상품 목록 페이지 한도 초과: %s", max_pages)
+        return None
+
+    def _crawl_list_page(
+        self, list_url: str, test_mode: bool
+    ) -> Tuple[Optional[List[Dict[str, Any]]], str]:
         self.logger.info(f"HTML 크롤링 시작: {list_url}")
         
         # 상품 목록 페이지 요청 (인코딩 설정 추가)
@@ -140,7 +169,7 @@ class HtmlCrawler(BaseCrawler):
         
         if not success:
             self.logger.error("상품 목록 페이지 요청 실패")
-            return None
+            return None, ''
         
         # HTML 파싱 (인코딩 명시)
         try:
@@ -159,9 +188,29 @@ class HtmlCrawler(BaseCrawler):
             if not product_items:
                 empty_text = self.selectors.get('empty_list_text')
                 if empty_text and empty_text in soup.get_text(' ', strip=True):
-                    return []
+                    return [], ''
                 self.logger.warning("상품 항목을 찾을 수 없음")
-                return None
+                return None, ''
+
+            next_href = ''
+            next_page_selector = self.selectors.get('pagination_next')
+            if next_page_selector and not test_mode:
+                next_link = soup.select_one(next_page_selector)
+                if not next_link:
+                    self.logger.error("다음 페이지 표시를 찾을 수 없음")
+                    return None, ''
+                next_href = next_link['href'].strip()
+                if not next_href:
+                    self.logger.error("다음 페이지 주소가 비어 있음")
+                    return None, ''
+                if next_href == '#none':
+                    next_href = ''
+
+            skip_marker = self.selectors.get('skip_product_marker')
+            if skip_marker:
+                product_items = [item for item in product_items if not item.select_one(skip_marker)]
+                if not product_items:
+                    return [], next_href
                 
             self.logger.info(f"상품 항목 수: {len(product_items)}")
             
@@ -194,11 +243,11 @@ class HtmlCrawler(BaseCrawler):
                     self.logger.error(f"상품 항목 파싱 중 오류 발생: {e}", exc_info=True)
                     continue
             
-            return results or None
+            return results or None, next_href
             
         except Exception as e:
             self.logger.error(f"HTML 파싱 중 오류 발생: {e}", exc_info=True)
-            return None
+            return None, ''
     
     def _parse_product_item(self, item_soup, list_url: Optional[str] = None) -> Optional[Dict[str, Any]]:
         """
