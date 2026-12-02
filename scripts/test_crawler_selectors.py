@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import yaml
+from bs4 import BeautifulSoup
 
 from check_crawler_selectors import ROOT, check_selectors
 
@@ -40,6 +41,66 @@ class SelectorTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertIn('올드독', rows[0]['name'])
         self.assertTrue(rows[0]['link'].startswith('https://m.fritz.co.kr/product/'))
+
+    def test_tailor_uses_the_list_price_or_official_detail_price(self):
+        from coffee_crawler.crawlers.html_crawler import HtmlCrawler
+
+        config = self.config['cafes']['tailorcoffee']
+        crawler = HtmlCrawler('tailorcoffee', {**config, 'page_delay': 0})
+
+        def card(value):
+            return BeautifulSoup(
+                f'<li><a href="/product/detail.html?product_no=175">Coffee</a>'
+                f'<div class="prdInfo" ec-data-price="{value}">'
+                '<div class="prd_name"><span>과테말라 디카페인 200g</span></div>'
+                '<span>2026-11-30</span></div></li>',
+                'html.parser',
+            ).li
+
+        detail = SimpleNamespace(text='<meta property="product:price:amount" content="18000">')
+        with patch.object(crawler, '_safe_request', return_value=(detail, True)) as fetch:
+            self.assertEqual(crawler._parse_product_item(card('16000'))['price_krw'], 16000)
+            fetch.assert_not_called()
+            sold_out = crawler._parse_product_item(card('품절'))
+            self.assertEqual(sold_out['price_krw'], 18000)
+            fetch.assert_called_once_with(sold_out['link'])
+        with patch.object(crawler, '_safe_request', return_value=(None, False)):
+            self.assertIsNone(crawler._parse_product_item(card('품절')).get('price_krw'))
+
+    def test_html_price_requires_currency_in_configured_text(self):
+        from coffee_crawler.crawlers.html_crawler import HtmlCrawler
+
+        crawler = HtmlCrawler('fritz', self.cafe)
+        for text, expected in (
+            ('판매가: 18,000원', 18000), ('18000원', 18000), ('￦18000', 18000),
+            ('₩18,000.00', 18000), ('제조 2026-11-30 1500 m', 0),
+            ('200g / 품절', 0), ('2000 원두', 0), ('18,00원', 0), ('18000', 0),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(crawler._extract_price(text), expected)
+        card = BeautifulSoup(
+            '<li><div class="name"><a href="/product/1">Coffee 1500 m</a></div>'
+            '<span class="price">품절</span><span>배송 3,000원</span></li>',
+            'html.parser',
+        ).li
+        self.assertIsNone(crawler._parse_product_item(card).get('price_krw'))
+
+    def test_cafe24_legacy_shops_use_the_sale_price_row(self):
+        from coffee_crawler.crawlers.html_crawler import HtmlCrawler
+
+        card = BeautifulSoup(
+            '<li><div class="prdImg"><a href="/product/1">Coffee</a></div>'
+            '<span class="name">블렌드 원두 200g</span>'
+            '<ul class="xans-product-listitem">'
+            '<li><strong class="title">적립금</strong><span>1,000원</span></li>'
+            '<li><strong class="title">판매가</strong><span>14,000원</span></li>'
+            '</ul></li>',
+            'html.parser',
+        ).li
+        for cafe in ('defaultvalue', 'deepbluelake'):
+            with self.subTest(cafe=cafe):
+                crawler = HtmlCrawler(cafe, self.config['cafes'][cafe])
+                self.assertEqual(crawler._parse_product_item(card)['price_krw'], 14000)
 
     def test_original_selector_regression_fails(self):
         self.cafe['selectors']['product_link'] = '.box > a'

@@ -19,6 +19,12 @@ from coffee_crawler.crawlers.base_crawler import BaseCrawler
 from coffee_crawler.models.bean import Bean, parse_price_krw
 from coffee_crawler.utils.bonanza import product_number
 
+PRICE_AMOUNT = r'(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.0+)?'
+CURRENCY_PRICE = re.compile(
+    rf'[₩￦]\s*({PRICE_AMOUNT})(?![0-9,.])'
+    rf'|(?<![0-9,.-])({PRICE_AMOUNT})\s*원(?![0-9가-힣])'
+)
+
 # 로거 설정
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
@@ -56,9 +62,6 @@ class HtmlCrawler(BaseCrawler):
 
         # 설정 검증
         self._validate_selectors()
-        
-        # 가격 정규식 패턴
-        self.price_pattern = re.compile(r'(\d{1,3}(?:,\d{3})*(?:\.\d+)?)\s*원')
         
         # 테스트 모드 제한 수
         self.test_limit = 3
@@ -330,24 +333,28 @@ class HtmlCrawler(BaseCrawler):
         title = re.sub(r'^\s*[:\-\|]+\s*', '', title)
         title = re.sub(r'^\s*상품명\s*[:：]\s*', '', title)
         
-        # 가격 추출
         price = 0
         price_attribute = self.selectors.get('product_price_attribute')
-        # 첫 일치가 "판매가" 같은 라벨인 경우가 흔하다(카페24). 숫자가 나올 때까지 훑는다.
         for price_elem in item_soup.select(self.selectors['product_price']):
             if price_attribute:
-                price_text = price_elem.get(price_attribute, '')
-                if price_text.isdecimal():
-                    price = int(price_text)
+                price = self._read_numeric_price(price_elem.get(price_attribute, ''))
             else:
-                price_text = price_elem.get_text().strip().replace('￦', '₩')
-                if not canonical_path or re.search(r'₩|원$', price_text):
-                    price = self._extract_price(price_text)
+                price = self._extract_price(price_elem.get_text(' ', strip=True))
             if price:
                 break
-        if not price and self.cafe_id != 'bonanza' and not canonical_path:
-            # 가격 선택자가 실패한 경우, 상품 카드 전체 텍스트에서 fallback 추출
-            price = self._extract_price(item_soup.get_text(" ", strip=True))
+
+        detail_price_selector = self.selectors.get('product_detail_price_meta')
+        if not price and detail_price_selector and title and product_url:
+            product_location = urlparse(product_url)
+            if product_location.scheme != 'https' or product_location.netloc != urlparse(list_url).netloc:
+                return None
+            # Some stores replace the list price with “품절” while keeping the published detail price.
+            time.sleep(self.page_delay)
+            response, success = self._safe_request(product_url)
+            if success:
+                meta = BeautifulSoup(response.text, 'html.parser').select_one(detail_price_selector)
+                if meta:
+                    price = self._read_numeric_price(meta.get('content', ''))
 
         if canonical_path and (not title or not price):
             return None
@@ -631,77 +638,16 @@ class HtmlCrawler(BaseCrawler):
             self.logger.error(f"상세 정보 파싱 중 오류 발생: {e}", exc_info=True)
             return None
     
-    def _extract_price(self, price_text: str) -> int:
-        """
-        가격 정보 추출
-        
-        Args:
-            price_text: 가격 텍스트
-            
-        Returns:
-            가격 (정수)
-        """
-        # None이거나 빈 문자열이면 0 반환
-        if not price_text:
+    @staticmethod
+    def _read_numeric_price(value: str) -> int:
+        if not re.fullmatch(PRICE_AMOUNT, value.strip()):
             return 0
-            
-        # 다양한 가격 패턴 처리
-        # 1. ₩16,000 형태
-        won_pattern = re.compile(r'₩\s*(\d{1,3}(?:,\d{3})*(?:\.\d+)?)')
-        match = won_pattern.search(price_text)
-        if match:
-            price_str = match.group(1)
-            try:
-                price = int(price_str.replace(',', ''))
-                return price
-            except ValueError:
-                pass
-        
-        # 2. 16,000원 형태
-        standard_pattern = re.compile(r'(\d{1,3}(?:,\d{3})*(?:\.\d+)?)\s*원')
-        match = standard_pattern.search(price_text)
-        if match:
-            price_str = match.group(1)
-            try:
-                price = int(price_str.replace(',', ''))
-                return price
-            except ValueError:
-                pass
-        
-        # 3. 판매가 : 20,000원 형태
-        sale_pattern = re.compile(r'판매가\s*[:：]\s*(\d{1,3}(?:,\d{3})*(?:\.\d+)?)\s*원')
-        match = sale_pattern.search(price_text)
-        if match:
-            price_str = match.group(1)
-            try:
-                price = int(price_str.replace(',', ''))
-                return price
-            except ValueError:
-                pass
-        
-        # 4. 기존 패턴 (호환성을 위해 유지)
-        match = self.price_pattern.search(price_text)
-        if match:
-            price_str = match.group(1)
-            try:
-                price = int(price_str.replace(',', ''))
-                return price
-            except ValueError:
-                pass
-        
-        # 5. 숫자만 추출 (마지막 수단)
-        nums = re.findall(r'\d{3,}', price_text)  # 최소 3자리 숫자
-        if nums:
-            try:
-                # 가장 큰 숫자를 가격으로 간주 (단, 1000 이상)
-                valid_prices = [int(n.replace(',', '')) for n in nums if int(n.replace(',', '')) >= 1000]
-                if valid_prices:
-                    return max(valid_prices)
-            except ValueError:
-                pass
-        
-        return 0
-    
+        return int(value.replace(',', '').split('.')[0])
+
+    def _extract_price(self, price_text: str) -> int:
+        match = CURRENCY_PRICE.search(price_text)
+        return self._read_numeric_price(match.group(1) or match.group(2)) if match else 0
+
     def _extract_weight(self, text: str) -> Optional[int]:
         """
         무게 정보 추출
