@@ -107,6 +107,30 @@ class SelectorTests(unittest.TestCase):
         with patch.object(crawler, '_crawl_list', side_effect=[first, None]):
             self.assertEqual(crawler._crawl_impl(), [])
 
+    def test_suan_reads_public_whole_bean_purchase_cards(self):
+        from coffee_crawler.crawlers.html_crawler import HtmlCrawler
+
+        def card(number, title, option, price):
+            return f'''<div class="product">
+                <input name="prdcode" value="{number}">
+                <input name="optcode5" value="{option}">
+                <input name="tmp_sellprice" value="{price}">
+                <table><tr><td class="row_tit" colspan="4">{title}
+                    <span id="sellprice_{number}"></span></td></tr></table>
+            </div>'''
+
+        html = (
+            card('1234', '게이샤 블렌드', '홀빈^0^0', '33000')
+            + card('1235', '분쇄 상품', '800μm^0^0', '18000')
+            + card('1236', '싱글오리진', '홀빈^0^0', '$25.00')
+        )
+        crawler = HtmlCrawler('suan', self.config['cafes']['suan'])
+        with patch.object(crawler, '_safe_request', return_value=(SimpleNamespace(text=html), True)):
+            rows = crawler.crawl()
+        self.assertEqual([(row['name'], row['price_krw'], row['link']) for row in rows], [
+            ('게이샤 블렌드', 33000, 'https://suancoffee.com/blend.html#sellprice_1234'),
+        ])
+
 
 if __name__ == '__main__':
     unittest.main()

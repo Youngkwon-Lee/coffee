@@ -379,6 +379,70 @@ cafes:
       product_number_pattern: '^/product/[^/]+/([0-9]+)/'
       canonical_product_path: "/product/detail.html?product_no={}"
       empty_list_text: "등록된 상품이 없습니다."
+  tide:
+    label: "타이드 커피 로스터스"
+    type: "html"
+    url: "https://hitide.co.kr/product/list.html?cate_no=24"
+    additional_list_urls: ["https://hitide.co.kr/product/list.html?cate_no=26"]
+    active: true
+    selectors:
+      product_list_container: ".xans-product-listnormal .prdList"
+      product_item: "li.xans-record-"
+      product_link: ".description .name a"
+      product_title: ".description .name a > span:last-child"
+      product_price: ".description .price:not(.sale)"
+      product_image: ".thumbnail img"
+      product_number_pattern: '^/product/[^/]+/([0-9]+)/'
+      canonical_product_path: "/product/detail.html?product_no={}"
+      empty_list_text: "등록된 상품이 없습니다."
+  waveon:
+    label: "웨이브온커피"
+    type: "html"
+    url: "https://www.waveoncoffee.com/product/list.html?cate_no=45"
+    active: true
+    # 같은 분류의 선물박스·샘플러는 개별 원두 상품이 아니다.
+    include_keywords: ["원두커피", "웨이브온 칠웨이브"]
+    selectors:
+      product_list_container: ".xans-product-listnormal .prdList"
+      product_item: ":scope > li.xans-record-"
+      product_link: ".name a"
+      product_title: ".name a"
+      product_price: '.xans-product-listitem > li:has(.title:-soup-contains("판매가")) > span:first-of-type'
+      product_image: ".thumbnail img, .prdImg img"
+      product_number_pattern: '[?&]product_no=([0-9]+)(?:&|$)'
+      canonical_product_path: "/product/detail.html?product_no={}"
+  suan:
+    label: "수안커피컴퍼니"
+    type: "html"
+    url: "https://suancoffee.com/blend.html"
+    active: true
+    encoding: "euc-kr"
+    # 공식 구매 목록에는 카드마다 홀빈 기본 옵션과 원 단위 판매가가 있다.
+    selectors:
+      product_list_container: "body"
+      product_item: 'div.product:has(input[name="optcode5"][value^="홀빈^"])'
+      product_link: 'input[name="prdcode"]'
+      product_number_attribute: "value"
+      product_number_pattern: '^([0-9]+)$'
+      canonical_product_path: "/blend.html#sellprice_{}"
+      product_title: '.row_tit[colspan="4"]'
+      product_price: 'input[name="tmp_sellprice"]'
+      product_price_attribute: "value"
+      product_image: ".module > img"
+  hebe:
+    label: "헤베커피"
+    type: "html"
+    url: "https://www.hebecoffee.kr/27"
+    active: true
+    selectors:
+      product_list_container: ".shop-content"
+      product_item: ".shop-item"
+      product_link: 'a[href*="idx="]'
+      product_title: ".item-pay h2"
+      product_price: ".item-pay .pay"
+      product_image: ".shop-item-thumb img"
+      product_number_pattern: '[?&]idx=([0-9]+)(?:&|$)'
+      canonical_product_path: "/shop_view/?idx={}"
 filters:
   # 키 이름은 반드시 `exclude_keywords`. base_crawler가 읽는 이름이다.
   # (`exclude`로만 두면 제외 목록이 빈 채로 굿즈가 전부 원두로 저장된다.)
