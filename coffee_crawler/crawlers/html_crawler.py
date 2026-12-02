@@ -172,7 +172,7 @@ class HtmlCrawler(BaseCrawler):
         self.logger.info(f"HTML 크롤링 시작: {list_url}")
         
         # 상품 목록 페이지 요청 (인코딩 설정 추가)
-        headers = {'Accept-Charset': self.encoding}
+        headers = {'Accept-Charset': self.encoding, **self.config.get('list_request_headers', {})}
         response, success = self._safe_request(list_url, headers=headers)
         
         if not success:
@@ -183,7 +183,14 @@ class HtmlCrawler(BaseCrawler):
         try:
             # 명시적으로 인코딩 설정
             response.encoding = self.encoding
-            soup = BeautifulSoup(response.text, 'html.parser')
+            html = response.text
+            if field := self.selectors.get('list_html_json_field'):
+                fragment = response.json().get(field)
+                if not isinstance(fragment, str):
+                    self.logger.error("상품 목록 응답에 HTML이 없음: %s", list_url)
+                    return None, ''
+                html = f'<body>{fragment}</body>'
+            soup = BeautifulSoup(html, 'html.parser')
             
             # 상품 항목 추출
             product_container = soup.select_one(self.selectors['product_list_container'])

@@ -656,6 +656,79 @@ cafes:
       skip_product_marker: 'img[alt="품절"]'
       product_number_pattern: '[?&]product_no=([0-9]+)(?:&|$)'
       canonical_product_path: "/product/detail.html?product_no={}"
+  barbaracoco:
+    label: "바바라코코"
+    type: "html"
+    # 공식몰의 더보기 요청에서 블렌드와 싱글오리진 원두 목록을 각각 제공한다.
+    url: "https://barbaracoco.com/ajax/get_shop_list_view.cm?page=1&pagesize=50&category=s2021032968db9b6e729ae&sort=&menu_url=%2F49%2F&widget_code=w202104084de0f3bac0dac"
+    additional_list_urls:
+      - "https://barbaracoco.com/ajax/get_shop_list_view.cm?page=1&pagesize=50&category=s20210329d520defcd3e2f&sort=&menu_url=%2F54%2F&widget_code=w2021040823fccd93765c4"
+    list_request_headers:
+      Accept: "application/json"
+      X-Requested-With: "XMLHttpRequest"
+      Referer: "https://barbaracoco.com/49"
+    active: true
+    selectors:
+      list_html_json_field: "html"
+      product_list_container: "body"
+      product_item: ".shop-item"
+      product_link: 'a[href*="idx="]'
+      product_title: ".item-pay h2"
+      product_price: ".item-pay .pay"
+      product_image: ".shop-item-thumb img"
+      skip_product_marker: ".sold_out"
+      product_number_pattern: '[?&]idx=([0-9]+)(?:&|$)'
+      canonical_product_path: "/shop_view/?idx={}"
+  outrocoffee:
+    label: "아우트로커피"
+    type: "html"
+    url: "https://outrocoffee.com/34"
+    additional_list_urls: ["https://outrocoffee.com/35"]
+    active: true
+    selectors:
+      product_list_container: ".shop-content"
+      product_item: ".shop-item"
+      product_link: 'a[href*="idx="]'
+      product_title: ".item-pay h2"
+      product_price: ".item-pay .pay"
+      product_image: ".shop-item-thumb img"
+      skip_product_marker: ".sold_out"
+      product_number_pattern: '[?&]idx=([0-9]+)(?:&|$)'
+      canonical_product_path: "/shop_view/?idx={}"
+  samtreecoffee:
+    label: "샘트리커피"
+    type: "html"
+    url: "https://www.samtreecoffee.com/product/list.html?cate_no=24"
+    additional_list_urls:
+      - "https://www.samtreecoffee.com/product/list.html?cate_no=25"
+      - "https://www.samtreecoffee.com/product/list.html?cate_no=26"
+    active: true
+    selectors:
+      product_list_container: ".xans-product-listnormal .prdList"
+      product_item: ":scope > li.xans-record-"
+      product_link: ".name a"
+      product_title: ".name a"
+      product_price: '.xans-product-listitem > li:has(.title:-soup-contains("판매가")) > span:first-of-type'
+      product_image: 'img[id^="eListPrdImage"]'
+      skip_product_marker: 'img[alt="품절"]'
+      product_number_pattern: '[?&]product_no=([0-9]+)(?:&|$)'
+      canonical_product_path: "/product/detail.html?product_no={}"
+  gachicoffee:
+    label: "가치커피"
+    type: "html"
+    url: "https://www.gachicoffee.com/single-origin"
+    additional_list_urls: ["https://www.gachicoffee.com/blend"]
+    active: true
+    selectors:
+      product_list_container: ".shop-content"
+      product_item: ".shop-item"
+      product_link: 'a[href*="idx="]'
+      product_title: ".item-pay h2"
+      product_price: ".item-pay .pay"
+      product_image: ".shop-item-thumb img"
+      skip_product_marker: '.sold_out, .item-pay h2:-soup-contains("정기구독")'
+      product_number_pattern: '[?&]idx=([0-9]+)(?:&|$)'
+      canonical_product_path: "/shop_view/?idx={}"
 filters:
   # 키 이름은 반드시 `exclude_keywords`. base_crawler가 읽는 이름이다.
   # (`exclude`로만 두면 제외 목록이 빈 채로 굿즈가 전부 원두로 저장된다.)

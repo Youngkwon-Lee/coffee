@@ -124,6 +124,34 @@ class SelectorTests(unittest.TestCase):
         with patch.object(crawler, '_crawl_list', side_effect=[[first], [duplicate, other_price, other_size]]):
             self.assertEqual(crawler._crawl_impl(), [first, other_price, other_size])
 
+    def test_barbaracoco_reads_the_official_bean_list_html_fragment(self):
+        from coffee_crawler.crawlers.html_crawler import HtmlCrawler
+
+        crawler = HtmlCrawler('barbaracoco', self.config['cafes']['barbaracoco'])
+        fragment = '''
+            <div class="shop-item">
+              <a href="/49/?idx=148"><div class="item-pay"><h2>세종 블렌드 200g</h2>
+                <p class="pay">17,400원</p><s>19,000원</s>
+              </div></a>
+            </div>
+            <div class="shop-item">
+              <a href="/49/?idx=149"><div class="item-pay"><h2>세종 블렌드 500g</h2>
+                <p class="pay">31,000원</p><img class="sold_out" alt="품절">
+              </div></a>
+            </div>
+        '''
+        response = SimpleNamespace(text='', json=lambda: {'html': fragment})
+        with patch.object(crawler, '_safe_request', return_value=(response, True)) as request:
+            rows = crawler.crawl()
+        self.assertEqual(request.call_args.kwargs['headers']['X-Requested-With'], 'XMLHttpRequest')
+        self.assertEqual([(row['link'], row['price_krw']) for row in rows], [
+            ('https://barbaracoco.com/shop_view/?idx=148', 17400),
+        ])
+
+        invalid = SimpleNamespace(text='', json=lambda: {'msg': 'FAIL'})
+        with patch.object(crawler, '_safe_request', side_effect=[(response, True), (invalid, True)]):
+            self.assertEqual(crawler._crawl_impl(), [])
+
     def test_coffeeplace_follows_next_page_past_sold_out_products(self):
         from coffee_crawler.crawlers.html_crawler import HtmlCrawler
 
