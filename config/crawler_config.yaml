@@ -315,6 +315,70 @@ cafes:
       product_image: "img"
       pagination_container: ".paging"
       next_page: ".next"
+  hocuspocus:
+    label: "호커스포커스 로스터스"
+    type: "html"
+    url: "https://www.hocuspocus.co.kr/44"
+    additional_list_urls: ["https://www.hocuspocus.co.kr/43"]
+    active: true
+    selectors:
+      product_list_container: ".shop-content"
+      product_item: ".shop-item"
+      product_link: 'a[href*="idx="]'
+      product_title: ".item-pay h2"
+      product_price: ".item-pay .pay"
+      product_image: ".shop-item-thumb img"
+      product_number_pattern: '[?&]idx=([0-9]+)(?:&|$)'
+      canonical_product_path: "/Shop/?idx={}"
+      empty_list_text: "해당 카테고리에 상품이 없습니다."
+  hytte:
+    label: "히떼 로스터리"
+    type: "html"
+    url: "https://www.hytte.co.kr/75"
+    additional_list_urls: ["https://www.hytte.co.kr/76"]
+    active: true
+    selectors:
+      product_list_container: ".shop-content"
+      product_item: ".shop-item"
+      product_link: 'a[href*="idx="]'
+      product_title: ".item-pay h2"
+      product_price: ".item-pay .pay"
+      product_image: ".shop-item-thumb img"
+      product_number_pattern: '[?&]idx=([0-9]+)(?:&|$)'
+      canonical_product_path: "/shop_view/?idx={}"
+      empty_list_text: "해당 카테고리에 상품이 없습니다."
+  blackup:
+    label: "블랙업커피"
+    type: "html"
+    url: "https://blackupcoffee.com/product/list.html?cate_no=146"
+    additional_list_urls: ["https://blackupcoffee.com/product/list.html?cate_no=150"]
+    active: true
+    selectors:
+      product_list_container: ".prdList"
+      product_item: "li.xans-record-"
+      product_link: ".description .name a"
+      product_title: ".description .name a > span:last-child"
+      product_price: '.spec li[rel="판매가"] > span:first-of-type'
+      product_image: ".thumbnail img"
+      product_number_pattern: '^/product/[^/]+/([0-9]+)/'
+      canonical_product_path: "/product/detail.html?product_no={}"
+      empty_list_text: "등록된 상품이 없습니다."
+  werk:
+    label: "베르크로스터스"
+    type: "html"
+    url: "https://werk.co.kr/product/list.html?cate_no=102"
+    additional_list_urls: ["https://werk.co.kr/product/list.html?cate_no=103"]
+    active: true
+    selectors:
+      product_list_container: ".prdList"
+      product_item: "li.xans-record-"
+      product_link: ".description .name a"
+      product_title: ".description .name a > span:last-child"
+      product_price: ".spec > li:first-child > span:first-of-type"
+      product_image: ".thumbnail img"
+      product_number_pattern: '^/product/[^/]+/([0-9]+)/'
+      canonical_product_path: "/product/detail.html?product_no={}"
+      empty_list_text: "등록된 상품이 없습니다."
 filters:
   # 키 이름은 반드시 `exclude_keywords`. base_crawler가 읽는 이름이다.
   # (`exclude`로만 두면 제외 목록이 빈 채로 굿즈가 전부 원두로 저장된다.)
@@ -330,6 +394,8 @@ filters:
     - "캡슐"
     - "드립백"
     - "드립 백"
+    - "drip bag"
+    - "dripbag"
     - "드립 페이퍼"
     - "핸드드립"
     - "accessories"
@@ -454,4 +520,4 @@ logging:
   format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
   file: "logs/crawler.log"
   max_size: 10485760  # 10MB
-  backup_count: 5 
+  backup_count: 5

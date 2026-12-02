@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""실제 프릳츠 HTML fixture와 현재 설정을 검사하는 오프라인 회귀 테스트."""
+"""상품 목록 선택자와 크롤 결과를 검사하는 오프라인 회귀 테스트."""
 
 import copy
 import unittest
@@ -34,8 +34,7 @@ class SelectorTests(unittest.TestCase):
         from coffee_crawler.crawlers.html_crawler import HtmlCrawler
 
         self.cafe['selectors']['fetch_product_detail'] = False
-        with patch('coffee_crawler.crawlers.html_crawler.OCR_AVAILABLE', False):
-            crawler = HtmlCrawler('fritz', self.cafe)
+        crawler = HtmlCrawler('fritz', self.cafe)
         with patch.object(crawler, '_safe_request', return_value=(SimpleNamespace(text=self.html), True)):
             rows = crawler.crawl()
         self.assertEqual(len(rows), 1)
@@ -76,6 +75,37 @@ class SelectorTests(unittest.TestCase):
         result = check_selectors(html, self.cafe)
         self.assertTrue(result['passed'])
         self.assertEqual(result['cards'], 1)
+
+    def test_bean_categories_share_the_store_product_number(self):
+        from coffee_crawler.crawlers.html_crawler import HtmlCrawler
+
+        def card(category, product_id, title, price):
+            return f'''<div class="shop-item">
+                <a href="/{category}/?idx={product_id}&amp;tracking=1">상품</a>
+                <div class="item-pay"><h2>{title}</h2><span class="pay">{price}</span></div>
+            </div>'''
+
+        first = card(44, 52, '썸머 블렌드', '26,000원')
+        second = (
+            card(43, 52, '썸머 블렌드', '26,000원')
+            + card(43, 54, 'Drip Bag', '8,000원')
+            + card(43, 55, '추출 가이드', '무료')
+        )
+        crawler = HtmlCrawler('hocuspocus', self.config['cafes']['hocuspocus'])
+        responses = [(SimpleNamespace(text=f'<div class="shop-content">{html}</div>'), True)
+                     for html in (first, second)]
+        with patch.object(crawler, '_safe_request', side_effect=responses):
+            rows = crawler.crawl()
+        self.assertEqual([row['link'] for row in rows], ['https://www.hocuspocus.co.kr/Shop/?idx=52'])
+        self.assertEqual(rows[0]['price_krw'], 26000)
+
+    def test_missing_category_does_not_publish_an_incomplete_catalog(self):
+        from coffee_crawler.crawlers.html_crawler import HtmlCrawler
+
+        crawler = HtmlCrawler('blackup', self.config['cafes']['blackup'])
+        first = [{'link': 'https://blackupcoffee.com/product/detail.html?product_no=1'}]
+        with patch.object(crawler, '_crawl_list', side_effect=[first, None]):
+            self.assertEqual(crawler._crawl_impl(), [])
 
 
 if __name__ == '__main__':
