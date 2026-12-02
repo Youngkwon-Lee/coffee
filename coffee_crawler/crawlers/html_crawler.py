@@ -129,7 +129,15 @@ class HtmlCrawler(BaseCrawler):
                 return []
             for product in products:
                 products_by_url.setdefault(product['link'], product)
-        return list(products_by_url.values())
+
+        if not self.config.get('deduplicate_same_name_and_price'):
+            return list(products_by_url.values())
+
+        products_by_offer = {}
+        for product in products_by_url.values():
+            name = ' '.join(product['name'].split()).casefold()
+            products_by_offer.setdefault((name, product['price_krw']), product)
+        return list(products_by_offer.values())
 
     def _crawl_list(self, list_url: str, test_mode: bool) -> Optional[List[Dict[str, Any]]]:
         max_pages = 1 if test_mode else self.config.get('pagination_max_pages', 1)

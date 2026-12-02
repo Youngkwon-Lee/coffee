@@ -107,6 +107,23 @@ class SelectorTests(unittest.TestCase):
         with patch.object(crawler, '_crawl_list', side_effect=[first, None]):
             self.assertEqual(crawler._crawl_impl(), [])
 
+    def test_wondoohouse_deduplicates_matching_offers_across_product_numbers(self):
+        from coffee_crawler.crawlers.html_crawler import HtmlCrawler
+
+        config = {**self.config['cafes']['wondoohouse'], 'additional_list_urls': ['https://wondoohouse.com/category']}
+        crawler = HtmlCrawler('wondoohouse', config)
+
+        def offer(number, name, price_krw):
+            return {'link': f'https://wondoohouse.com/product/detail.html?product_no={number}',
+                    'name': name, 'price_krw': price_krw}
+
+        first = offer(642, '브라질 세하도', 8400)
+        duplicate = offer(662, '브라질  세하도', 8400)
+        other_price = offer(682, '브라질 세하도', 9500)
+        other_size = offer(702, '브라질 세하도 500g', 8400)
+        with patch.object(crawler, '_crawl_list', side_effect=[[first], [duplicate, other_price, other_size]]):
+            self.assertEqual(crawler._crawl_impl(), [first, other_price, other_size])
+
     def test_coffeeplace_follows_next_page_past_sold_out_products(self):
         from coffee_crawler.crawlers.html_crawler import HtmlCrawler
 
