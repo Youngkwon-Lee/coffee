@@ -511,6 +511,79 @@ cafes:
       product_image: ".thumbnail img, .prdImg img"
       product_number_pattern: '^/product/[^/]+/([0-9]+)/'
       canonical_product_path: "/product/detail.html?product_no={}"
+  jejucr:
+    label: "제주커피로스테리아"
+    type: "html"
+    url: "https://www.jejucr.com/goods/goods_list.php?cateCd=004"
+    additional_list_urls:
+      - "https://www.jejucr.com/goods/goods_list.php?cateCd=005"
+      - "https://www.jejucr.com/goods/goods_list.php?cateCd=006"
+      - "https://www.jejucr.com/goods/goods_list.php?cateCd=007"
+    active: true
+    selectors:
+      product_list_container: ".goods_list"
+      product_item: ".item_cont"
+      product_link: '.item_tit_box a[href*="goodsNo="]'
+      product_title: ".item_name"
+      product_price: ".item_price"
+      product_image: ".item_photo_box img"
+      skip_product_marker: 'img[alt="품절"]'
+      product_number_pattern: '[?&]goodsNo=([0-9]+)(?:&|$)'
+      canonical_product_path: "/goods/goods_view.php?goodsNo={}"
+  youdong:
+    label: "유동커피"
+    type: "html"
+    url: "https://youdongcoffeeshop.com/product/list.html?cate_no=85"
+    active: true
+    pagination_max_pages: 10
+    selectors:
+      product_list_container: "#container"
+      product_item: ".xans-product-listnormal .prdList > li.xans-record-"
+      product_link: ".description .name a"
+      product_title: ".description .name a > span:last-child"
+      product_price: '.spec li[rel="판매가"] > span:first-of-type'
+      product_image: 'img[id^="eListPrdImage"]'
+      skip_product_marker: 'img[alt="품절"]'
+      pagination_next: '.xans-product-normalpaging > a[href]:has(img[alt="다음 페이지"])'
+      product_number_pattern: '^/product/[^/]+/([0-9]+)/'
+      canonical_product_path: "/product/detail.html?product_no={}"
+  coffee304:
+    label: "304커피로스터스"
+    type: "html"
+    url: "https://www.304coffee.co.kr/product/list.html?cate_no=24"
+    additional_list_urls:
+      - "https://www.304coffee.co.kr/product/list.html?cate_no=43"
+      - "https://www.304coffee.co.kr/product/list.html?cate_no=88"
+    active: true
+    selectors:
+      product_list_container: ".xans-product-listnormal .prdList"
+      product_item: ":scope > li.xans-record-"
+      product_link: ".description .name a"
+      product_title: ".description .name a > span:last-child"
+      product_price: '.xans-product-listitem > li:has(.title:-soup-contains("판매가")) > span:first-of-type'
+      product_image: 'img[id^="eListPrdImage"]'
+      skip_product_marker: 'img[alt="품절"]'
+      product_number_pattern: '^/product/[^/]+/([0-9]+)/'
+      canonical_product_path: "/product/detail.html?product_no={}"
+  covice:
+    label: "전주커피공장"
+    type: "html"
+    url: "https://www.covice.co.kr/goods/catalog?code=00020002"
+    additional_list_urls:
+      - "https://www.covice.co.kr/goods/catalog?code=00020003"
+      - "https://www.covice.co.kr/goods/catalog?code=00020006"
+    active: true
+    # 블렌드 추천 목록에 드립백도 표시되므로 공통 제외 필터와 함께 적용한다.
+    include_keywords: ["원두", "홀빈"]
+    selectors:
+      product_list_container: ".designCategoryRecommendDisplay"
+      product_item: ".goods_list .gl_item"
+      product_link: '.displaY_goods_name a[href*="/goods/view?no="]'
+      product_title: ".displaY_goods_name a"
+      product_price: ".displaY_sales_price .areA"
+      product_image: ".gl_inner_item_wrap img"
+      product_number_pattern: '[?&]no=([0-9]+)(?:&|$)'
+      canonical_product_path: "/goods/view?no={}"
 filters:
   # 키 이름은 반드시 `exclude_keywords`. base_crawler가 읽는 이름이다.
   # (`exclude`로만 두면 제외 목록이 빈 채로 굿즈가 전부 원두로 저장된다.)

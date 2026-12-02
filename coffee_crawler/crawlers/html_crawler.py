@@ -325,7 +325,7 @@ class HtmlCrawler(BaseCrawler):
                 if price_text.isdecimal():
                     price = int(price_text)
             else:
-                price_text = price_elem.get_text().strip()
+                price_text = price_elem.get_text().strip().replace('￦', '₩')
                 if not canonical_path or re.search(r'₩|원$', price_text):
                     price = self._extract_price(price_text)
             if price:

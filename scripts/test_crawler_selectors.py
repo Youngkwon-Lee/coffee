@@ -176,6 +176,40 @@ class SelectorTests(unittest.TestCase):
             ('게이샤 블렌드', 33000, 'https://suancoffee.com/blend.html#sellprice_1234'),
         ])
 
+    def test_youdong_reads_multiple_groups_at_the_fullwidth_won_sale_price(self):
+        from coffee_crawler.crawlers.html_crawler import HtmlCrawler
+
+        def group(number, sale_price):
+            return f'''
+              <ul class="prdList"><li class="xans-record-">
+                <div class="description">
+                  <p class="name"><a href="/product/bean/{number}/category/85/"><span>하우스 블렌드</span></a></p>
+                  <ul class="spec">
+                    <li rel="소비자가"><span>￦35,000</span></li>
+                    <li rel="판매가"><span>￦{sale_price}</span></li>
+                  </ul>
+                </div>
+              </li></ul>
+            '''
+
+        html = f'''
+            <div id="container">
+              <div class="xans-product-listnormal">
+                {group(1203, '16,000')}
+                {group(1204, '30,200')}
+                {group(1203, '16,000')}
+              </div>
+            </div>
+            <div class="xans-product-normalpaging"><a href="#none"><img alt="다음 페이지"></a></div>
+        '''
+        crawler = HtmlCrawler('youdong', self.config['cafes']['youdong'])
+        with patch.object(crawler, '_safe_request', return_value=(SimpleNamespace(text=html), True)):
+            rows = crawler.crawl()
+        self.assertEqual([(row['price_krw'], row['link']) for row in rows], [
+            (16000, 'https://youdongcoffeeshop.com/product/detail.html?product_no=1203'),
+            (30200, 'https://youdongcoffeeshop.com/product/detail.html?product_no=1204'),
+        ])
+
 
 if __name__ == '__main__':
     unittest.main()
