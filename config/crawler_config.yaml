@@ -729,6 +729,75 @@ cafes:
       skip_product_marker: '.sold_out, .item-pay h2:-soup-contains("정기구독")'
       product_number_pattern: '[?&]idx=([0-9]+)(?:&|$)'
       canonical_product_path: "/shop_view/?idx={}"
+  ironcrosscoffee:
+    label: "아이언크로스커피"
+    type: "html"
+    url: "https://coffeeiron.cafe24.com/product/list.html?cate_no=57"
+    active: true
+    pagination_max_pages: 10
+    selectors:
+      product_list_container: "body"
+      # 시그니처 블렌드가 일반 카드 외에 추천 영역에도 진열되어 있다.
+      product_item: ".ga09list.xans-product-listrecommend > ul > li.xans-record-, .ga09list.xans-product-listnormal > ul > li.xans-record-"
+      product_link: "a.name"
+      product_title: "a.name"
+      product_price: ".price.normal:not(.displaynone)"
+      product_image: ".prdline img"
+      skip_product_marker: 'img[alt="품절"]'
+      pagination_next: '.xans-product-normalpaging > p > a[href]:has(img[alt="다음 페이지"])'
+      product_number_pattern: '[?&]product_no=([0-9]+)(?:&|$)'
+      canonical_product_path: "/product/detail.html?product_no={}"
+  ulurucoffee:
+    label: "울루루커피"
+    type: "html"
+    url: "https://ulurucoffee.com/product/list.html?cate_no=73"
+    active: true
+    selectors:
+      product_list_container: ".xans-product-listnormal .prdList"
+      product_item: ":scope > li.xans-record-"
+      product_link: ".name a"
+      product_title: 'img[id^="eListPrdImage"]'
+      product_price: '.xans-product-listitem > li:has(.title:-soup-contains("판매가")) > span:first-of-type'
+      product_image: 'img[id^="eListPrdImage"]'
+      skip_product_marker: 'img[alt="품절"], .name .br_text:-soup-contains("부터 주문가능")'
+      product_number_pattern: '^/product/[^/]+/([0-9]+)/'
+      canonical_product_path: "/product/detail.html?product_no={}"
+  lazimcoffee:
+    label: "라짐커피"
+    type: "html"
+    url: "https://lazimcoffeearea.cafe24.com/product/list.html?cate_no=54"
+    active: true
+    pagination_max_pages: 10
+    selectors:
+      product_list_container: ".xans-product-listnormal .prdList"
+      product_item: ":scope > li.xans-record-"
+      product_link: ".name a"
+      product_title: ".name a > span:last-child"
+      # 신규회원 쿠폰 적용 최적할인가와 별도로 표시하는 일반 판매가를 사용한다.
+      product_price: '.xans-product-listitem > li:has(.title:-soup-contains("판매가")) > span:first-of-type'
+      product_image: 'img[id^="eListPrdImage"]'
+      skip_product_marker: 'img[alt="품절"]'
+      pagination_next: '.xans-product-normalpaging > a[href]:-soup-contains("다음 페이지")'
+      product_number_pattern: '^/product/[^/]+/([0-9]+)/'
+      canonical_product_path: "/product/detail.html?product_no={}"
+  thesamchon:
+    label: "더삼촌 커피팩토리"
+    type: "html"
+    url: "https://thesamchon.co.kr/product/list.html?cate_no=4"
+    additional_list_urls: ["https://thesamchon.co.kr/product/list.html?cate_no=98"]
+    active: true
+    pagination_max_pages: 10
+    selectors:
+      product_list_container: ".xans-product-listnormal .prdList"
+      product_item: ":scope > li.xans-record-"
+      product_link: ".name a"
+      product_title: ".name a > span:last-child"
+      product_price: '.xans-product-listitem > li:has(.title:-soup-contains("판매가")) > span:first-of-type'
+      product_image: 'img[id^="eListPrdImage"]'
+      skip_product_marker: 'img[alt="품절"], .name a:-soup-contains("4주 무작위", "정기배송", "정기구독")'
+      pagination_next: '.xans-product-normalpaging > a[href]:-soup-contains("다음 페이지")'
+      product_number_pattern: '^/product/[^/]+/([0-9]+)/'
+      canonical_product_path: "/product/detail.html?product_no={}"
 filters:
   # 키 이름은 반드시 `exclude_keywords`. base_crawler가 읽는 이름이다.
   # (`exclude`로만 두면 제외 목록이 빈 채로 굿즈가 전부 원두로 저장된다.)
