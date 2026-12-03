@@ -12,7 +12,10 @@ import requests
 
 
 LABEL = r'(?:cup\s*notes?|tasting\s*notes?|flavou?r(?:\s*notes?)?|컵\s*노트|테이스팅\s*노트|향미\s*노트)'
-FIELD = re.compile(r'^(?:region|origin|producer|farm|variety|varietal|process(?:ing)?|altitude|roast|지역|원산지|생산자|품종|가공|고도)\b', re.I)
+FIELD = re.compile(
+    r'^(?:region|origin|producer|farm|washing\s+station|grade|variety|varietal|'
+    r'process(?:ing)?|altitude|roast|지역|원산지|생산자|품종|가공|고도)\b', re.I,
+)
 SEPARATOR = re.compile(r'\s*[,·/•;]\s*')
 MAX_BYTES = 6 * 1024 * 1024
 MAX_PIXELS = 6_000_000
@@ -69,6 +72,8 @@ def extract_cup_notes(detections):
 
 def _clean_note_values(value):
     notes = [piece.strip(' .:') for piece in SEPARATOR.split(value) if piece.strip(' .:')]
+    next_field = next((i for i, note in enumerate(notes) if FIELD.match(note)), len(notes))
+    notes = notes[:next_field]
     # A separated list of short terms is considerably safer than adjacent prose.
     if not 2 <= len(notes) <= 9:
         return ''
@@ -105,7 +110,7 @@ class CupNoteImages:
             digest.update(image)
             key = self.cache / digest.hexdigest()
             try:
-                return key.read_text(encoding='utf-8')
+                return _clean_note_values(key.read_text(encoding='utf-8'))
             except OSError:
                 pass
 

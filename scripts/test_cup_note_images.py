@@ -34,6 +34,11 @@ class CupNoteTests(unittest.TestCase):
         self.assertEqual(extract_cup_notes([box(10, 10, 150, 'Red wine, cherry')]), '')
         self.assertEqual(extract_cup_notes([box(10, 10, 180, 'Cup Notes: Red wine, cherry', .29)]), '')
 
+    def test_stops_at_washing_station_or_trade_grade(self):
+        for heading in ('Washing Station', 'Grade & Trade Name'):
+            cached_text = f'Cup Notes: Red wine, cherry, {heading}, Gedeb'
+            self.assertEqual(extract_cup_notes([box(10, 10, 180, cached_text)]), 'Red wine, cherry')
+
     def test_same_image_is_recognized_once_across_crawlers(self):
         png = BytesIO()
         Image.new('RGB', (24, 24), color='white').save(png, format='PNG')
