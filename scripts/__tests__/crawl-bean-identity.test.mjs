@@ -28,6 +28,25 @@ test('other brands keep the historical document ID rules', () => {
   assert.equal(write.existingId, undefined);
 });
 
+test('only reuses a prior OCR result when the same image is pending', () => {
+  const row = { ...product, brand: '304커피로스터스' };
+  const image = 'https://www.304coffee.co.kr/example.png';
+  const previous = {
+    id: digest(`${row.name}_${row.brand}_${row.link}`),
+    data: () => ({ ...row, flavor_notes: 'Bergamot, Peach', flavor_notes_image: image }),
+  };
+  const [same, changed, ordinary] = crawlBeanWrites([
+    { ...row, flavor_notes_image_pending: image },
+    { ...row, flavor_notes_image_pending: image + '?changed' },
+    row,
+  ], [previous]);
+  assert.equal(same.row.flavor_notes, 'Bergamot, Peach');
+  assert.equal(same.row.flavor_notes_image, image);
+  assert.equal('flavor_notes_image_pending' in same.row, false);
+  assert.equal('flavor_notes' in changed.row, false);
+  assert.equal('flavor_notes' in ordinary.row, false);
+});
+
 test('catalog apply restores a legacy ID after a product leaves the public list', async () => {
   const companion = { ...product, link: 'https://bonanzacoffee.kr/53/?idx=538', name: '보난자 블렌드 1kg' };
   const companionId = digest('bonanza:538');

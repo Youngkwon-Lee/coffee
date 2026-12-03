@@ -18,6 +18,7 @@ from urllib.parse import urljoin, urlparse
 from coffee_crawler.crawlers.base_crawler import BaseCrawler
 from coffee_crawler.models.bean import Bean, parse_price_krw
 from coffee_crawler.utils.bonanza import product_number
+from coffee_crawler.utils.cup_note_images import CupNoteImages
 
 PRICE_AMOUNT = r'(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.0+)?'
 CURRENCY_PRICE = re.compile(
@@ -59,6 +60,7 @@ class HtmlCrawler(BaseCrawler):
         # HTML-only cafes must not load Torch/EasyOCR or spawn their worker threads.
         self.ocr_reader = None
         self._ocr_initialization_attempted = False
+        self.cup_note_images = None
 
         # 설정 검증
         self._validate_selectors()
@@ -249,12 +251,14 @@ class HtmlCrawler(BaseCrawler):
                         continue
 
                     product_url = None
-                    if self.selectors.get('product_flavor_notes'):
+                    if self.selectors.get('product_flavor_notes') or self.selectors.get('product_cup_note_images'):
                         if not self._should_include(bean_info):
                             continue
                         link = bean_info.get('link', '')
                         parsed_link = urlparse(link)
-                        if parsed_link.scheme == 'https' and parsed_link.netloc == urlparse(list_url).netloc:
+                        if (not (bean_info.get('flavor_notes') or bean_info.get('flavor'))
+                                and parsed_link.scheme == 'https'
+                                and parsed_link.netloc == urlparse(list_url).netloc):
                             product_url = link
                     elif self.selectors.get('fetch_product_detail', False):
                         product_url = bean_info.get('url')
@@ -485,10 +489,15 @@ class HtmlCrawler(BaseCrawler):
             response.encoding = self.encoding
             soup = BeautifulSoup(response.text, 'html.parser')
 
-            if selector := self.selectors.get('product_flavor_notes'):
-                flavor_element = soup.select_one(selector)
-                if flavor_element and (notes := self._read_labeled_flavor_notes(flavor_element)):
-                    return {'flavor_notes': notes}
+            text_selector = self.selectors.get('product_flavor_notes')
+            image_selector = self.selectors.get('product_cup_note_images')
+            if text_selector or image_selector:
+                if text_selector:
+                    flavor_element = soup.select_one(text_selector)
+                    if flavor_element and (notes := self._read_labeled_flavor_notes(flavor_element)):
+                        return {'flavor_notes': notes}
+                if image_selector:
+                    return self._read_image_flavor_notes(soup, product_url, image_selector)
                 return None
             
             # 상세 정보 딕셔너리
@@ -656,6 +665,36 @@ class HtmlCrawler(BaseCrawler):
         # On product detail pages, another starred heading starts a different section.
         section = re.split(r'\n[ \t]*\*', lines[label.end():], maxsplit=1)[0]
         return ' · '.join(line.strip() for line in section.splitlines() if line.strip())
+
+    def _read_image_flavor_notes(self, soup, product_url, selector):
+        pending = {}
+        for image in soup.select(selector, limit=2):
+            relative = image.get('ec-data-src') or image.get('data-src') or image.get('src')
+            if not relative:
+                continue
+            image_url = urljoin(product_url, relative)
+            location = urlparse(image_url)
+            if location.scheme != 'https' or location.netloc != urlparse(product_url).netloc:
+                continue
+            if self.cup_note_images is None:
+                self.cup_note_images = CupNoteImages(
+                    self._recognize_cup_note_image, self.logger, self.selectors.get('product_cup_note_crop'),
+                )
+            notes = self.cup_note_images.read(image_url, product_url)
+            if notes:
+                notes = re.sub(r'\bwiny\b', r'\g<0> (와이니)', notes, flags=re.I)
+                return {'flavor_notes': notes, 'flavor_notes_image': image_url}
+            if notes is None:
+                pending.setdefault('flavor_notes_image_pending', image_url)
+        return pending
+
+    def _recognize_cup_note_image(self, payload):
+        if self._ensure_ocr_reader():
+            try:
+                return self.ocr_reader.readtext(payload, batch_size=1, workers=0)
+            except Exception as exc:
+                self.logger.warning("컵노트 이미지 OCR 실패: %s", exc)
+        return None
     
     @staticmethod
     def _read_numeric_price(value: str) -> int:

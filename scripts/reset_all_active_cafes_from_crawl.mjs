@@ -48,6 +48,8 @@ function normalizeBean(bean) {
     link,
     url: bean.url || link,
     flavor_notes: bean.flavor_notes,
+    flavor_notes_image: bean.flavor_notes_image,
+    flavor_notes_image_pending: bean.flavor_notes_image_pending,
     flavors: bean.flavors,
     processing: bean.processing,
     description: bean.description,
