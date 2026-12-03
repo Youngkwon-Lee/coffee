@@ -46,7 +46,7 @@ cafes:
       product_description: ".description2"
       product_origin: "div[data-empty='true']"
       product_processing: "div[data-empty='true']"
-      product_flavor_notes: "div.description2:-soup-contains('Flavor Notes')"
+      product_flavor_notes: ".description2"
 
   namusairo:
     label: "나무사이로"
@@ -78,19 +78,25 @@ cafes:
   momoscoffee:
     label: "모모스커피"
     type: "html"
-    url: "https://m.momos.co.kr/custom/sub/product_category/sd_shop_roasted_bean.html"
+    # The official "원두" subpage omits some of the newest beans. Read the store
+    # listing and require the "원두" label used by Momos on whole-bean offers.
+    url: "https://www.momos.co.kr/shop"
     schedule: "0 0 * * 1"
     active: true
+    include_keywords: ["원두"]
+    pagination_max_pages: 8
     selectors:
-      # 2026-08: 카페24 → imweb 개편으로 .prdList가 사라져 83일간 0건 수집이었다.
       product_list_container: "._item_wrap"
       product_item: ".shop-item"
-      product_link: ".item-thumbs a"
+      product_link: "a.shop-item-thumb"
       product_title: ".item-pay h2"
       product_price: ".item-pay .pay"
-      product_image: ".item-thumbs img"
-      pagination_container: ".paging"
-      next_page: ".next"
+      product_image: "img.org_img"
+      product_list_flavor_notes: ".tms-product-info"
+      pagination_next: "ul.pagination li.active + li > a[href]"
+      # Keep the existing link-based Firestore IDs and favorites.
+      canonical_product_path: "https://m.momos.co.kr/shop_view/?idx={}"
+      product_number_pattern: '[?&]idx=(\d+)(?:&|$)'
 
   tailorcoffee:
     label: "테일러커피"

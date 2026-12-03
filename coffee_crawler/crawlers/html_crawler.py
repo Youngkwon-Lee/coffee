@@ -221,7 +221,7 @@ class HtmlCrawler(BaseCrawler):
                 if not next_href:
                     self.logger.error("다음 페이지 주소가 비어 있음")
                     return None, ''
-                if next_href == '#none':
+                if next_href == '#none' or (next_href == 'javascript:;' and 'disabled' in next_link.get('class', [])):
                     next_href = ''
 
             skip_marker = self.selectors.get('skip_product_marker')
@@ -429,6 +429,11 @@ class HtmlCrawler(BaseCrawler):
             'cafe_id': self.cafe_id,
             **bean_info  # 제목에서 추출한 정보 추가
         }
+
+        if selector := self.selectors.get('product_list_flavor_notes'):
+            notes_element = item_soup.select_one(selector)
+            if notes_element and (notes := notes_element.get_text(' ', strip=True)):
+                bean_data['flavor_notes'] = notes
         
         # 원두 무게 추출 시도
         weight = self._extract_weight(title)
@@ -615,15 +620,9 @@ class HtmlCrawler(BaseCrawler):
             if 'product_flavor_notes' in self.selectors:
                 flavor_elem = soup.select_one(self.selectors['product_flavor_notes'])
                 if flavor_elem:
-                    flavors_text = flavor_elem.get_text().strip()
-                    # 쉼표, 점, 슬래시 등으로 구분된 향미 노트 분리
-                    flavors = []
-                    for flavor in re.split(r'[,·/]', flavors_text):
-                        flavor = flavor.strip()
-                        if flavor:
-                            flavors.append(flavor)
-                    details['flavor_note'] = flavors
-                    self.logger.debug(f"향미 노트 추출 성공: {flavors}")
+                    notes = self._read_labeled_flavor_notes(flavor_elem)
+                    if notes:
+                        details['flavor_notes'] = notes
                 else:
                     self.logger.debug(f"향미 노트 요소를 찾을 수 없음: {self.selectors['product_flavor_notes']}")
             
@@ -637,6 +636,16 @@ class HtmlCrawler(BaseCrawler):
         except Exception as e:
             self.logger.error(f"상세 정보 파싱 중 오류 발생: {e}", exc_info=True)
             return None
+
+    @staticmethod
+    def _read_labeled_flavor_notes(element) -> str:
+        lines = element.get_text('\n', strip=True)
+        label = re.search(r'^\s*\*?\s*(?:flavou?r\s*notes?|tasting\s*notes?|cup\s*notes?|테이스팅\s*노트|컵\s*노트)\s*[:：]?[ \t]*', lines, re.I | re.M)
+        if not label:
+            return ''
+        # On product detail pages, another starred heading starts a different section.
+        section = re.split(r'\n[ \t]*\*', lines[label.end():], maxsplit=1)[0]
+        return ' · '.join(line.strip() for line in section.splitlines() if line.strip())
     
     @staticmethod
     def _read_numeric_price(value: str) -> int:

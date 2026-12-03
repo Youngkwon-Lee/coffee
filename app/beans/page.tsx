@@ -13,11 +13,13 @@ import { collection, getDocs } from "firebase/firestore";
 import { db } from "@/firebase";
 import BeanFinderClient from "./BeanFinderClient";
 import { Suspense } from "react";
+import { getBeanDescription, readBeanTaste, type BeanTaste } from "@/utils/beanTaste";
 
 type Bean = {
   id?: string;
   name: string;
   flavor: string;
+  taste: BeanTaste;
   price: string;
   image: string;
   desc?: string;
@@ -53,14 +55,16 @@ async function loadBeans(): Promise<Bean[]> {
         .replace(/\\u0026/g, '&')
         .replace(/\\+$/g, '')
         .trim();
+      const taste = readBeanTaste(data);
 
       return {
         id: doc.id,
         name: data.name || '',
-        flavor: data.flavor || data.flavors || '',
+        flavor: taste.notes,
+        taste,
         price: data.price || '',
         image: data.image || '',
-        desc: data.desc || data.description || '',
+        desc: getBeanDescription(data.desc || data.description, taste.notes),
         roast: data.roast || '',
         brand: data.brand || '',
         link: data.linkStatus === 'dead' ? '' : normalizedLink,
