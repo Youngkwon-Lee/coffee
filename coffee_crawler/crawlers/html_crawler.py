@@ -245,18 +245,26 @@ class HtmlCrawler(BaseCrawler):
                 try:
                     self.logger.debug(f"상품 항목 처리 중: {i+1}/{len(product_items)}")
                     bean_info = self._parse_product_item(item, list_url)
-                    if bean_info:
-                        # 상세 정보 추출이 필요한 경우
-                        if self.selectors.get('fetch_product_detail', False):
-                            product_url = bean_info.get('url')
-                            if product_url:
-                                # 페이지 요청 간 지연
-                                time.sleep(self.page_delay)
-                                detailed_info = self._fetch_product_detail(product_url)
-                                if detailed_info:
-                                    bean_info.update(detailed_info)
-                        
-                        results.append(bean_info)
+                    if not bean_info:
+                        continue
+
+                    product_url = None
+                    if self.selectors.get('product_flavor_notes'):
+                        if not self._should_include(bean_info):
+                            continue
+                        link = bean_info.get('link', '')
+                        parsed_link = urlparse(link)
+                        if parsed_link.scheme == 'https' and parsed_link.netloc == urlparse(list_url).netloc:
+                            product_url = link
+                    elif self.selectors.get('fetch_product_detail', False):
+                        product_url = bean_info.get('url')
+
+                    if product_url:
+                        time.sleep(self.page_delay)
+                        detailed_info = self._fetch_product_detail(product_url)
+                        if detailed_info:
+                            bean_info.update(detailed_info)
+                    results.append(bean_info)
                 except Exception as e:
                     self.logger.error(f"상품 항목 파싱 중 오류 발생: {e}", exc_info=True)
                     continue
@@ -470,6 +478,12 @@ class HtmlCrawler(BaseCrawler):
             # 명시적으로 인코딩 설정
             response.encoding = self.encoding
             soup = BeautifulSoup(response.text, 'html.parser')
+
+            if selector := self.selectors.get('product_flavor_notes'):
+                flavor_element = soup.select_one(selector)
+                if flavor_element and (notes := self._read_labeled_flavor_notes(flavor_element)):
+                    return {'flavor_notes': notes}
+                return None
             
             # 상세 정보 딕셔너리
             details = {}
@@ -615,16 +629,6 @@ class HtmlCrawler(BaseCrawler):
                             # 둘 다 찾았으면 중단
                             if origin and process:
                                 break
-            
-            # 향미 노트 추출
-            if 'product_flavor_notes' in self.selectors:
-                flavor_elem = soup.select_one(self.selectors['product_flavor_notes'])
-                if flavor_elem:
-                    notes = self._read_labeled_flavor_notes(flavor_elem)
-                    if notes:
-                        details['flavor_notes'] = notes
-                else:
-                    self.logger.debug(f"향미 노트 요소를 찾을 수 없음: {self.selectors['product_flavor_notes']}")
             
             if details:
                 self.logger.debug(f"상세 정보 추출 성공: {list(details.keys())}")

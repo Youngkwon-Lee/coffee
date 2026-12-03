@@ -34,7 +34,7 @@ class SelectorTests(unittest.TestCase):
     def test_real_parser_keeps_bean_and_excludes_drip_bag(self):
         from coffee_crawler.crawlers.html_crawler import HtmlCrawler
 
-        self.cafe['selectors']['fetch_product_detail'] = False
+        self.cafe['selectors'].pop('product_flavor_notes')
         crawler = HtmlCrawler('fritz', self.cafe)
         with patch.object(crawler, '_safe_request', return_value=(SimpleNamespace(text=self.html), True)):
             rows = crawler.crawl()
@@ -71,10 +71,14 @@ class SelectorTests(unittest.TestCase):
           <div class="description2">* 블렌딩 정보<br>Wine yeast, Ethiopia<br>
           * 테이스팅 노트<br>홍차, 살구<br>* 추천 레시피<br>건포도 디저트</div>
         '''
-        crawler = HtmlCrawler('fritz', self.cafe)
-        with patch.object(crawler, '_safe_request', return_value=(SimpleNamespace(text=html), True)):
-            product = crawler._fetch_product_detail('https://m.fritz.co.kr/product/detail.html?product_no=91')
-        self.assertEqual(product['flavor_notes'], '홍차, 살구')
+        crawler = HtmlCrawler('fritz', {**self.cafe, 'page_delay': 0})
+        responses = [(SimpleNamespace(text=page), True) for page in (self.html, html)]
+        with patch.object(crawler, '_safe_request', side_effect=responses) as request:
+            rows = crawler.crawl()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]['flavor_notes'], '홍차, 살구')
+        self.assertEqual(request.call_count, 2)
+        self.assertEqual(request.call_args_list[1].args[0], rows[0]['link'])
 
     def test_tailor_uses_the_list_price_or_official_detail_price(self):
         from coffee_crawler.crawlers.html_crawler import HtmlCrawler
