@@ -154,8 +154,8 @@ cafes:
       product_image: "img"
       fetch_product_detail: true
       product_description: ".sp-product-spec"
-      product_flavor_notes: "#prdDetail .sp-detail-description"
-      product_cup_note_images: '#prdDetail .sp-detail-description img:is([ec-data-src*="/web/upload/NNEditor/"], [src*="/web/upload/NNEditor/"])'
+      product_flavor_notes: "#prdDetail #sp-detail-description"
+      product_cup_note_images: '#prdDetail #sp-detail-description img:is([ec-data-src*="/web/upload/NNEditor/"], [src*="/web/upload/NNEditor/"])'
       product_cup_note_name_pattern: '(?i)(?:에[티디]오피아|\bethiopia\b).*(?:(?<!세미)\s워시드|\swashed\b)'
       product_cup_note_crop: [0.02, 0.595, 0.98, 0.716]
       # Caption row and columns are relative to the crop above.
