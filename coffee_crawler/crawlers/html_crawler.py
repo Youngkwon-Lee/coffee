@@ -440,8 +440,14 @@ class HtmlCrawler(BaseCrawler):
 
         if selector := self.selectors.get('product_list_flavor_notes'):
             notes_element = item_soup.select_one(selector)
-            if notes_element and (notes := notes_element.get_text(' ', strip=True)):
-                bean_data['flavor_notes'] = notes
+            if notes_element:
+                notes = notes_element.get_text(' ', strip=True)
+                if self.selectors.get('product_list_flavor_notes_hashtags'):
+                    # Some listings publish the cup notes as tags before the summary.
+                    leading_tags = re.match(r'(?:#[\w-]+[\s,·]*)+', notes)
+                    notes = ', '.join(re.findall(r'#([\w-]+)', leading_tags.group())) if leading_tags else ''
+                if notes:
+                    bean_data['flavor_notes'] = notes
         
         # 원두 무게 추출 시도
         weight = self._extract_weight(title)

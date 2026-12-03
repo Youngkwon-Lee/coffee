@@ -80,6 +80,42 @@ class SelectorTests(unittest.TestCase):
         self.assertEqual(request.call_count, 2)
         self.assertEqual(request.call_args_list[1].args[0], rows[0]['link'])
 
+    def test_ikong_crawl_extracts_tasting_tags_from_single_origin_cards(self):
+        from coffee_crawler.crawlers.html_crawler import HtmlCrawler
+
+        def card(product_id, name, summary, badge=''):
+            return f'''
+                <li id="anchorBoxId_{product_id}">
+                    <p class="name"><a href="/product/bean/{product_id}/category/24/#start">: {name}</a></p>
+                    <ul class="xans-product-listitem">
+                        <li><strong class="title">상품 간략설명</strong><span>{summary}</span></li>
+                        <li><strong class="title">판매가</strong><span>9,000원</span></li>
+                    </ul>
+                    {badge}
+                </li>
+            '''
+
+        cards = [
+            card(13, '에티오피아 시다모 G2 워시드 아이다 원두 커피',
+                 '#레드와인 #라임 #베르가못<br>상품 소개 #이벤트'),
+            card(14, '에티오피아 예가체프 원두 커피', '산뜻한 산미 #홍보'),
+            card(15, '에티오피아 하라 원두 커피', '#레드와인', '<img alt="품절">'),
+            card(16, '커피 드립용 세트', '#홍차'),
+        ]
+        page = f'''
+            <div class="xans-product-listnormal"><ul class="prdList">{"".join(cards)}</ul></div>
+            <div class="xans-product-normalpaging"><a class="btnNext" href="#none">다음</a></div>
+        '''
+        crawler = HtmlCrawler('ikongcoffee', self.config['cafes']['ikongcoffee'])
+        with patch.object(crawler, '_safe_request', return_value=(SimpleNamespace(text=page), True)) as fetch:
+            rows = crawler.crawl()
+        self.assertEqual(fetch.call_count, 3)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]['link'], 'https://m.ikongcoffee.com/product/detail.html?product_no=13')
+        self.assertEqual(rows[0]['price_krw'], 9000)
+        self.assertEqual(rows[0]['flavor_notes'], '레드와인, 라임, 베르가못')
+        self.assertNotIn('flavor_notes', rows[1])
+
     def test_tailor_uses_the_list_price_or_official_detail_price(self):
         from coffee_crawler.crawlers.html_crawler import HtmlCrawler
 
