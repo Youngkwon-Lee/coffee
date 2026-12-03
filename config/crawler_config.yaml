@@ -42,10 +42,6 @@ cafes:
       product_image: "img.thumb"
       pagination_container: "ul.pagination"
       next_page: "ul.pagination li:not(.active) a"
-      fetch_product_detail: true
-      product_description: ".description2"
-      product_origin: "div[data-empty='true']"
-      product_processing: "div[data-empty='true']"
       product_flavor_notes: ".description2"
 
   namusairo:
