@@ -25,6 +25,7 @@ function existingBonanzaIds(existingDocs) {
 
 export function crawlBeanWrites(rows, existingDocs, retiredIds = new Map()) {
   const bonanzaIds = existingBonanzaIds(existingDocs);
+  const existingById = new Map(existingDocs.map((doc) => [doc.id, doc]));
   return rows.map((row) => {
     const number = bonanzaNumber(row);
     const key = number === null
@@ -32,7 +33,14 @@ export function crawlBeanWrites(rows, existingDocs, retiredIds = new Map()) {
       : `bonanza:${number}`;
     const existingId = bonanzaIds.get(number);
     const id = existingId || retiredIds.get(number) || createHash('md5').update(key).digest('hex').slice(0, 16);
-    return { id, row, existingId };
+    if (!row.flavor_notes_image_pending) return { id, row, existingId };
+    const { flavor_notes_image_pending: pendingImage, ...product } = row;
+    const previous = existingById.get(id)?.data();
+    if (!product.flavor_notes && previous?.flavor_notes_image === pendingImage && previous.flavor_notes) {
+      product.flavor_notes = previous.flavor_notes;
+      product.flavor_notes_image = pendingImage;
+    }
+    return { id, row: product, existingId };
   });
 }
 

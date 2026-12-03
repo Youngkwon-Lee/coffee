@@ -1,0 +1,136 @@
+"""Read explicitly labeled cup notes from official product images."""
+
+import hashlib
+import logging
+import os
+import re
+import tempfile
+from io import BytesIO
+from pathlib import Path
+
+import requests
+
+
+LABEL = r'(?:cup\s*notes?|tasting\s*notes?|flavou?r(?:\s*notes?)?|컵\s*노트|테이스팅\s*노트|향미\s*노트)'
+FIELD = re.compile(r'^(?:region|origin|producer|variety|varietal|process(?:ing)?|altitude|roast|지역|원산지|생산자|품종|가공|고도)\b', re.I)
+SEPARATOR = re.compile(r'\s*[,·/•;]\s*')
+MAX_BYTES = 6 * 1024 * 1024
+MAX_PIXELS = 6_000_000
+MAX_FRESH_OCR = 16
+CACHE_VERSION = 'cup-notes-v1'
+
+
+def extract_cup_notes(detections):
+    """Find the flavor cell without reading the adjacent region or producer."""
+    boxes = []
+    for corners, text, confidence in detections:
+        text = ' '.join(text.split())
+        if not text or confidence < .50:
+            continue
+        xs, ys = zip(*corners)
+        boxes.append((min(xs), min(ys), max(xs), max(ys), text))
+    boxes.sort(key=lambda box: (box[1], box[0]))
+
+    for x, y, right, bottom, text in boxes:
+        heading = re.fullmatch(LABEL + r'\s*[:：.\-–]?\s*', text, re.I)
+        inline = re.fullmatch(LABEL + r'\s*[:：]\s*(.+)', text, re.I)
+        if inline:
+            return _clean_note_values(inline[1])
+        if not heading:
+            continue
+
+        height = max(bottom - y, 10)
+        left = x - height
+        column_end = min(
+            (a for a, b, _, _, value in boxes if a > right and abs(b - y) <= height and FIELD.match(value)),
+            default=float('inf'),
+        )
+        lines = sorted(
+            (box for box in boxes if left <= box[0] < column_end and
+             box[2] <= column_end + height / 3 and y + height / 2 < box[1] <= y + height * 5),
+            key=lambda box: (box[1], box[0]),
+        )
+        values = []
+        for _, _, _, _, value in lines:
+            if FIELD.match(value) or re.match(LABEL, value, re.I):
+                break
+            if values and not re.search(r'[,·/•;]\s*$', values[-1]):
+                break
+            values.append(value)
+        if notes := _clean_note_values(' '.join(values)):
+            return notes
+    return ''
+
+
+def _clean_note_values(value):
+    notes = [piece.strip(' .:') for piece in SEPARATOR.split(value) if piece.strip(' .:')]
+    # A separated list of short terms is considerably safer than adjacent prose.
+    if not 2 <= len(notes) <= 9:
+        return ''
+    if any(len(note) > 28 or not re.fullmatch(r"[\w][\w &'’\-]+", note) for note in notes):
+        return ''
+    return ', '.join(notes)
+
+
+class CupNoteImages:
+    def __init__(self, recognize, logger):
+        self.recognize = recognize
+        self.logger = logger
+        default_root = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache')
+        self.cache = Path(os.environ.get('COFFEE_CUP_NOTE_CACHE') or default_root / 'coffee-crawler') / CACHE_VERSION
+        self.remaining = MAX_FRESH_OCR
+
+    def read(self, image_url, product_url):
+        """Return verified notes, an empty string for no notes, or None on a transient failure."""
+        try:
+            with requests.get(image_url, headers={'Referer': product_url, 'User-Agent': 'Mozilla/5.0'},
+                              timeout=(4, 8), stream=True, allow_redirects=False) as response:
+                if response.status_code != 200 or response.headers.get('Content-Type', '').split(';')[0] not in {
+                    'image/jpeg', 'image/png', 'image/webp'
+                }:
+                    return None
+                image = bytearray()
+                for part in response.iter_content(chunk_size=64 * 1024):
+                    image.extend(part)
+                    if len(image) > MAX_BYTES:
+                        return ''
+
+            key = self.cache / hashlib.sha256(image).hexdigest()
+            try:
+                return key.read_text(encoding='utf-8')
+            except OSError:
+                pass
+
+            if not self.remaining:
+                return None
+            from PIL import Image
+            with Image.open(BytesIO(image)) as metadata:
+                if metadata.width * metadata.height > MAX_PIXELS:
+                    return ''
+            self.remaining -= 1
+            detections = self.recognize(bytes(image))
+            if detections is None:
+                return None
+            notes = extract_cup_notes(detections)
+            self._save(key, notes)
+            return notes
+        except (OSError, ValueError, requests.RequestException) as exc:
+            self.logger.info("컵노트 이미지 처리 보류: %s", exc)
+            return None
+
+    def _save(self, key, notes):
+        temporary = None
+        try:
+            self.cache.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=self.cache, delete=False) as f:
+                temporary = Path(f.name)
+                f.write(notes)
+            temporary.replace(key)
+            keys = [path for path in self.cache.iterdir() if re.fullmatch(r'[0-9a-f]{64}', path.name)]
+            for stale in sorted(keys, key=lambda path: path.stat().st_mtime)[:-256]:
+                stale.unlink(missing_ok=True)
+        except OSError as exc:
+            self.logger.debug("컵노트 OCR 캐시를 기록하지 못했습니다: %s", exc)
+        finally:
+            if temporary:
+                temporary.unlink(missing_ok=True)

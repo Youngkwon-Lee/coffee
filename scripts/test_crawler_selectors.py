@@ -116,6 +116,28 @@ class SelectorTests(unittest.TestCase):
         self.assertEqual(rows[0]['flavor_notes'], '레드와인, 라임, 베르가못')
         self.assertNotIn('flavor_notes', rows[1])
 
+    def test_image_cycles_only_when_no_text_cup_notes_are_available(self):
+        from coffee_crawler.crawlers.html_crawler import HtmlCrawler
+
+        crawler = HtmlCrawler('coffee304', self.config['cafes']['coffee304'])
+        product_url = 'https://www.304coffee.co.kr/product/detail.html?product_no=279'
+        image_url = 'https://www.304coffee.co.kr/web/upload/NNEditor/cup.png'
+        page = '<div id="prdDetail"><img src="/web/upload/NNEditor/cup.png"></div>'
+        with patch.object(crawler, '_safe_request', return_value=(SimpleNamespace(text=page), True)):
+            with patch('coffee_crawler.crawlers.html_crawler.CupNoteImages') as factory:
+                reader = factory.return_value
+                reader.read.return_value = 'Bergamot, Peach'
+                notes = crawler._fetch_product_detail(product_url)
+                self.assertEqual(notes, {'flavor_notes': 'Bergamot, Peach', 'flavor_notes_image': image_url})
+                reader.read.assert_called_once_with(image_url, product_url)
+
+        with patch.object(crawler, '_safe_request', return_value=(
+            SimpleNamespace(text=page.replace('<img', 'Cup Notes: Black Tea, Jasmine<br><img')), True
+        )):
+            notes = crawler._fetch_product_detail(product_url)
+            self.assertEqual(notes, {'flavor_notes': 'Black Tea, Jasmine'})
+            self.assertEqual(reader.read.call_count, 1)
+
     def test_tailor_uses_the_list_price_or_official_detail_price(self):
         from coffee_crawler.crawlers.html_crawler import HtmlCrawler
 
