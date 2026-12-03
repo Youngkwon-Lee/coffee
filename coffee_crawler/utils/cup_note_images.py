@@ -122,8 +122,9 @@ class CupNoteImages:
     def read(self, image_url, product_url):
         """Return verified notes, an empty string for no notes, or None on a transient failure."""
         try:
-            with requests.get(image_url, headers={'Referer': product_url, 'User-Agent': 'Mozilla/5.0'},
-                              timeout=(4, 8), stream=True, allow_redirects=False) as response:
+            headers = {'Referer': requests.utils.requote_uri(product_url), 'User-Agent': 'Mozilla/5.0'}
+            with requests.get(image_url, headers=headers, timeout=(4, 8), stream=True,
+                              allow_redirects=False) as response:
                 if response.status_code != 200 or response.headers.get('Content-Type', '').split(';')[0] not in {
                     'image/jpeg', 'image/png', 'image/webp'
                 }:

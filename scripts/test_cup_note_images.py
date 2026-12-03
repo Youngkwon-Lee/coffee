@@ -70,10 +70,13 @@ class CupNoteTests(unittest.TestCase):
         url = 'https://coffee.example/detail.png'
 
         with tempfile.TemporaryDirectory() as cache, patch.dict('os.environ', {'COFFEE_CUP_NOTE_CACHE': cache}):
-            with patch('coffee_crawler.utils.cup_note_images.requests.get', return_value=response):
+            with patch('coffee_crawler.utils.cup_note_images.requests.get', return_value=response) as get:
                 first = CupNoteImages(recognize, logging.getLogger(__name__))
                 second = CupNoteImages(recognize, logging.getLogger(__name__))
-                self.assertEqual(first.read(url, url), second.read(url, url))
+                product_url = 'https://coffee.example/product/원두/1018/'
+                self.assertEqual(first.read(url, product_url), second.read(url, product_url))
+                self.assertEqual(get.call_args.kwargs['headers']['Referer'],
+                                 'https://coffee.example/product/%EC%9B%90%EB%91%90/1018/')
         recognize.assert_called_once()
 
 
