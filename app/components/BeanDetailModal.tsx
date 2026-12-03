@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { X, ExternalLink, Heart, Coffee } from "lucide-react";
-import { reportCoffeeFunnel } from "@/lib/reportCoffeeFunnel";
+import { TrackedExternalLink } from "@/components/CoffeeFunnelActions";
+import { StorePaymentBadge } from "@/components/StorePaymentBadge";
 import { normalizeRoastLevel, getRoastDisplayText } from "../../src/utils/roastMapping";
 import { extractOrigin, getOriginFlag } from "../../src/utils/originMapping";
 
@@ -68,13 +69,6 @@ export default function BeanDetailModal({
     return `${priceStr}원`;
   };
 
-  const handlePurchase = () => {
-    if (bean.link) {
-      reportCoffeeFunnel('bean_store_open');
-      window.open(bean.link, '_blank', 'noopener,noreferrer');
-    }
-  };
-
   const handleBackdropClick = (e: React.MouseEvent) => {
     if (e.target === e.currentTarget) {
       onClose();
@@ -134,11 +128,11 @@ export default function BeanDetailModal({
                 </p>
               )}
               
-              <div className="flex items-center justify-between mb-4">
+              <div className="mb-4 flex flex-wrap items-center gap-2">
                 <span className="text-lg font-semibold text-coffee-light">
                   {formatPrice(bean.price)}
                 </span>
-
+                <StorePaymentBadge storeUrl={bean.link} />
               </div>
             </div>
           </div>
@@ -197,24 +191,27 @@ export default function BeanDetailModal({
           </div>
 
           {/* Action Buttons */}
-          <div className="flex space-x-3">
-            <button
-              onClick={() => onToggleWishlist(bean.id || bean.name)}
-              className="flex-1 btn-secondary flex items-center justify-center space-x-2"
-            >
-              <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-red-500 text-red-500' : ''}`} />
-              <span>{isWishlisted ? '찜 해제' : '찜하기'}</span>
-            </button>
-            
+          <div className="kc-actions">
             {bean.link && (
-              <button
-                onClick={handlePurchase}
-                className="flex-2 btn-primary flex items-center justify-center space-x-2"
+              <TrackedExternalLink
+                event="bean_store_open"
+                href={String(bean.link)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="kc-button kc-button-primary"
               >
-                <ExternalLink className="w-4 h-4" />
-                <span>판매처에서 확인</span>
-              </button>
+                <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                공식몰에서 구매
+              </TrackedExternalLink>
             )}
+            <button
+              type="button"
+              onClick={() => onToggleWishlist(bean.id || bean.name)}
+              className="kc-button kc-button-secondary"
+            >
+              <Heart className={`h-4 w-4 ${isWishlisted ? 'fill-red-500 text-red-500' : ''}`} aria-hidden="true" />
+              {isWishlisted ? '찜 해제' : '찜하기'}
+            </button>
           </div>
 
           {!bean.link && (
