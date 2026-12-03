@@ -126,9 +126,9 @@ class SelectorTests(unittest.TestCase):
         with patch.object(crawler, '_safe_request', return_value=(SimpleNamespace(text=page), True)):
             with patch('coffee_crawler.crawlers.html_crawler.CupNoteImages') as factory:
                 reader = factory.return_value
-                reader.read.return_value = 'Bergamot, Peach'
+                reader.read.return_value = 'Bergamot, Winy'
                 notes = crawler._fetch_product_detail(product_url)
-                self.assertEqual(notes, {'flavor_notes': 'Bergamot, Peach', 'flavor_notes_image': image_url})
+                self.assertEqual(notes, {'flavor_notes': 'Bergamot, Winy (와이니)', 'flavor_notes_image': image_url})
                 reader.read.assert_called_once_with(image_url, product_url)
 
         with patch.object(crawler, '_safe_request', return_value=(

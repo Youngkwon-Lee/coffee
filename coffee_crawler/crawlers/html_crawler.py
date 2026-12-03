@@ -677,9 +677,12 @@ class HtmlCrawler(BaseCrawler):
             if location.scheme != 'https' or location.netloc != urlparse(product_url).netloc:
                 continue
             if self.cup_note_images is None:
-                self.cup_note_images = CupNoteImages(self._recognize_cup_note_image, self.logger)
+                self.cup_note_images = CupNoteImages(
+                    self._recognize_cup_note_image, self.logger, self.selectors.get('product_cup_note_crop'),
+                )
             notes = self.cup_note_images.read(image_url, product_url)
             if notes:
+                notes = re.sub(r'\bwiny\b', r'\g<0> (와이니)', notes, flags=re.I)
                 return {'flavor_notes': notes, 'flavor_notes_image': image_url}
             if notes is None:
                 pending.setdefault('flavor_notes_image_pending', image_url)
