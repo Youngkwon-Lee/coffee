@@ -28,7 +28,11 @@ export const STANDARD_ORIGINS = [
   '미얀마',
   '예멘',
   '하와이',
-  '푸에르토리코'
+  '푸에르토리코',
+  '르완다',
+  '부룬디',
+  '탄자니아',
+  '멕시코',
 ] as const;
 
 export type StandardOrigin = typeof STANDARD_ORIGINS[number];
@@ -45,6 +49,10 @@ const ORIGIN_MAPPING: { [key: string]: StandardOrigin } = {
   'guji': '에티오피아',
   '시다모': '에티오피아',
   'sidamo': '에티오피아',
+  '시다마': '에티오피아',
+  'sidama': '에티오피아',
+  '게뎁': '에티오피아',
+  'gedeb': '에티오피아',
   '하라': '에티오피아',
   'harrar': '에티오피아',
   
@@ -149,7 +157,36 @@ const ORIGIN_MAPPING: { [key: string]: StandardOrigin } = {
   'hawaii': '하와이',
   '코나': '하와이',
   'kona': '하와이',
+  '르완다': '르완다',
+  'rwanda': '르완다',
+  '부룬디': '부룬디',
+  'burundi': '부룬디',
+  '탄자니아': '탄자니아',
+  'tanzania': '탄자니아',
+  '멕시코': '멕시코',
+  'mexico': '멕시코',
 };
+
+const CATALOG_ORIGINS = Object.entries({
+  ...Object.fromEntries(STANDARD_ORIGINS.map((origin) => [origin, origin])) as Record<string, StandardOrigin>,
+  ...ORIGIN_MAPPING,
+})
+  .filter(([key]) => !["게이샤", "geisha", "하라"].includes(key))
+  .map(([key, origin]) => ({
+    origin,
+    pattern: /^[a-z]/.test(key) ? new RegExp("\\b" + key + "\\b", "i") : new RegExp(key),
+  }));
+
+export function extractCatalogOrigin(text: string): StandardOrigin | null {
+  const value = text.replace(/\s+/g, " ").trim();
+  // Prefer the first named country or region in a product title.
+  let first: { origin: StandardOrigin; index: number } | undefined;
+  for (const { origin, pattern } of CATALOG_ORIGINS) {
+    const index = value.search(pattern);
+    if (index >= 0 && (!first || index < first.index)) first = { origin, index };
+  }
+  return first?.origin ?? null;
+}
 
 /**
  * 텍스트에서 원산지를 추출
@@ -215,6 +252,10 @@ export function getOriginFlag(origin: StandardOrigin): string {
     '예멘': '🇾🇪',
     '하와이': '🏝️',
     '푸에르토리코': '🇵🇷',
+    '르완다': '🇷🇼',
+    '부룬디': '🇧🇮',
+    '탄자니아': '🇹🇿',
+    '멕시코': '🇲🇽',
   };
   
   return flagMap[origin] || '🌍';
@@ -224,7 +265,7 @@ export function getOriginFlag(origin: StandardOrigin): string {
  * 원산지별 특징 설명
  */
 export function getOriginDescription(origin: StandardOrigin): string {
-  const descriptionMap: { [key in StandardOrigin]: string } = {
+  const descriptionMap: Partial<Record<StandardOrigin, string>> = {
     '에티오피아': '커피의 원산지, 꽃향기와 과일향이 특징',
     '콜롬비아': '균형잡힌 맛과 깔끔한 산미',
     '과테말라': '진한 바디감과 스모키한 풍미',

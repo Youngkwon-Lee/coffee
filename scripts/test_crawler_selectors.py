@@ -42,6 +42,40 @@ class SelectorTests(unittest.TestCase):
         self.assertIn('올드독', rows[0]['name'])
         self.assertTrue(rows[0]['link'].startswith('https://m.fritz.co.kr/product/'))
 
+    def test_momos_list_keeps_cup_notes_and_existing_product_link(self):
+        from coffee_crawler.crawlers.html_crawler import HtmlCrawler
+
+        crawler = HtmlCrawler('momoscoffee', self.config['cafes']['momoscoffee'])
+        page = '''
+            <div class="_item_wrap"><div class="shop-item">
+              <a class="shop-item-thumb" href="/shop/?idx=7449"></a>
+              <div class="item-pay"><h2>원두 에티오피아 부르사 워시드</h2>
+                <div class="pay">20,000원</div>
+              </div>
+              <div class="tms-product-info"><p>살구, 케인 슈가, 홍차</p></div>
+            </div></div>
+            <ul class="pagination"><li class="active"><a href="?page=2">2</a></li>
+              <li><a href="javascript:;" class="disabled">Next</a></li>
+            </ul>
+        '''
+        with patch.object(crawler, '_safe_request', return_value=(SimpleNamespace(text=page), True)):
+            rows = crawler.crawl()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]['flavor_notes'], '살구, 케인 슈가, 홍차')
+        self.assertEqual(rows[0]['link'], 'https://m.momos.co.kr/shop_view/?idx=7449')
+
+    def test_fritz_reads_only_explicit_tasting_notes_section(self):
+        from coffee_crawler.crawlers.html_crawler import HtmlCrawler
+
+        html = '''
+          <div class="description2">* 블렌딩 정보<br>Wine yeast, Ethiopia<br>
+          * 테이스팅 노트<br>홍차, 살구<br>* 추천 레시피<br>건포도 디저트</div>
+        '''
+        crawler = HtmlCrawler('fritz', self.cafe)
+        with patch.object(crawler, '_safe_request', return_value=(SimpleNamespace(text=html), True)):
+            product = crawler._fetch_product_detail('https://m.fritz.co.kr/product/detail.html?product_no=91')
+        self.assertEqual(product['flavor_notes'], '홍차, 살구')
+
     def test_tailor_uses_the_list_price_or_official_detail_price(self):
         from coffee_crawler.crawlers.html_crawler import HtmlCrawler
 

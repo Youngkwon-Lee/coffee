@@ -13,12 +13,14 @@ import BeanDetailModal from "../components/BeanDetailModal";
 import { useCustomAlert } from "../components/CustomAlert";
 import FilterDropdown from "../components/FilterDropdown";
 import { normalizeRoastLevel, getRoastDisplayText } from "../../src/utils/roastMapping";
-import { extractOrigin, getOriginFlag, STANDARD_ORIGINS } from "../../src/utils/originMapping";
+import { getOriginFlag, STANDARD_ORIGINS } from "../../src/utils/originMapping";
+import { BEAN_FLAVOR_GROUPS, matchesBeanFlavor, type BeanFlavorGroup, type BeanTaste } from "@/utils/beanTaste";
 
 type Bean = {
   id?: string;
   name: string | any;
   flavor: string | string[] | any;
+  taste: BeanTaste;
   price: string | number | any;
   image: string | any;
   desc?: string | any;
@@ -39,16 +41,6 @@ function BeanCard({ bean, onToggleWishlist, isWishlisted, onCardClick, inCompare
   inCompare: boolean;
   onToggleCompare: (bean: Bean) => void;
 }) {
-  const getBeanOriginFlag = (flavor: string | any) => {
-    // flavor를 안전하게 문자열로 변환
-    const flavorStr = typeof flavor === 'string' ? flavor : 
-                     Array.isArray(flavor) ? flavor.join(' ') : 
-                     flavor ? String(flavor) : '';
-    
-    const origin = extractOrigin(flavorStr);
-    return origin ? getOriginFlag(origin) : "🌍";
-  };
-
   const formatPrice = (price: string | number | any) => {
     if (!price) return "가격 문의";
     const priceStr = String(price);
@@ -82,7 +74,7 @@ function BeanCard({ bean, onToggleWishlist, isWishlisted, onCardClick, inCompare
           </span>
         </button>
         <div className="absolute top-2 left-2">
-          <span className="text-2xl">{getBeanOriginFlag(bean.flavor)}</span>
+          <span className="text-2xl" title={bean.taste.origin ?? undefined}>{bean.taste.origin ? getOriginFlag(bean.taste.origin) : "🌍"}</span>
         </div>
       </div>
       
@@ -112,6 +104,7 @@ function BeanCard({ bean, onToggleWishlist, isWishlisted, onCardClick, inCompare
         
         {/* Flavor Tags */}
         <div className="flex flex-wrap gap-1 mb-2">
+          {bean.taste.processing && <span className="flavor-tag text-xs">{bean.taste.processing}</span>}
           {bean.flavor && (
             <span className="flavor-tag text-xs">
               {Array.isArray(bean.flavor) ? bean.flavor.join(', ') : bean.flavor}
@@ -166,6 +159,8 @@ export default function BeanFinderClient({ beans }: { beans: Bean[] }) {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedBrand, setSelectedBrand] = useState<string>("전체");
   const [selectedOrigin, setSelectedOrigin] = useState<string>("전체");
+  const [selectedProcessing, setSelectedProcessing] = useState("전체");
+  const [selectedFlavors, setSelectedFlavors] = useState<BeanFlavorGroup[]>([]);
   const [selectedRoast, setSelectedRoast] = useState<string>("전체");
   const [user, setUser] = useState<User | null>(null);
   const [wishlist, setWishlist] = useState<string[]>([]);
@@ -230,12 +225,7 @@ export default function BeanFinderClient({ beans }: { beans: Bean[] }) {
     const counts: { [key: string]: number } = {};
     
     beans.forEach(bean => {
-      const flavorStr = typeof bean.flavor === 'string' ? bean.flavor : 
-                       Array.isArray(bean.flavor) ? bean.flavor.join(' ') : 
-                       bean.flavor ? String(bean.flavor) : '';
-      
-      // 원산지 추출 유틸리티 사용
-      const origin = extractOrigin(flavorStr);
+      const { origin } = bean.taste;
       if (origin) {
         counts[origin] = (counts[origin] || 0) + 1;
       }
@@ -250,6 +240,18 @@ export default function BeanFinderClient({ beans }: { beans: Bean[] }) {
       }))
     ];
   })();
+
+  const processingOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const { taste } of beans) {
+      if (taste.processing) counts.set(taste.processing, (counts.get(taste.processing) ?? 0) + 1);
+    }
+    return [
+      { value: "전체", label: "전체", count: beans.length },
+      ...Array.from(counts).sort(([a], [b]) => a.localeCompare(b, "ko"))
+        .map(([value, count]) => ({ value, label: value, count })),
+    ];
+  }, [beans]);
   
   const roastOptions = (() => {
     const counts: { [key: string]: number } = {};
@@ -333,6 +335,7 @@ export default function BeanFinderClient({ beans }: { beans: Bean[] }) {
   };
 
   // Filter beans based on search and selected filters
+  const searchWords = searchTerm.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const filteredBeans = beans.filter(bean => {
     // 안전한 문자열 변환 함수
     const safeString = (value: any) => {
@@ -342,25 +345,17 @@ export default function BeanFinderClient({ beans }: { beans: Bean[] }) {
       return String(value);
     };
     
-    const searchLower = searchTerm.toLowerCase();
-    
-    // 검색어 매칭
-    const matchesSearch = searchTerm === "" || 
-                         safeString(bean.name).toLowerCase().includes(searchLower) ||
-                         safeString(bean.brand).toLowerCase().includes(searchLower) ||
-                         safeString(bean.flavor).toLowerCase().includes(searchLower) ||
-                         safeString(bean.desc).toLowerCase().includes(searchLower);
+    const searchable = [bean.name, bean.brand, bean.flavor, bean.desc, bean.taste.origin,
+      bean.taste.processing, bean.taste.flavorGroups].map(safeString).join(" ").toLowerCase();
+    const matchesSearch = searchWords.every((word) => searchable.includes(word));
     
     // 브랜드 필터
     const matchesBrand = selectedBrand === "전체" || 
                         safeString(bean.brand).toLowerCase().includes(selectedBrand.toLowerCase());
     
-    // 원산지 필터 (향미 필드에서 확인)
-    const matchesOrigin = selectedOrigin === "전체" || (() => {
-      const flavorStr = safeString(bean.flavor);
-      const origin = extractOrigin(flavorStr);
-      return origin === selectedOrigin;
-    })();
+    const matchesOrigin = selectedOrigin === "전체" || bean.taste.origin === selectedOrigin;
+    const matchesProcessing = selectedProcessing === "전체" || bean.taste.processing === selectedProcessing;
+    const matchesFlavor = matchesBeanFlavor(bean.taste, selectedFlavors);
     
     // 로스팅 필터
     const matchesRoast = selectedRoast === "전체" || (() => {
@@ -368,7 +363,7 @@ export default function BeanFinderClient({ beans }: { beans: Bean[] }) {
       return normalizedRoast === selectedRoast;
     })();
     
-    return matchesSearch && matchesBrand && matchesOrigin && matchesRoast;
+    return matchesSearch && matchesBrand && matchesOrigin && matchesProcessing && matchesFlavor && matchesRoast;
   });
 
   // Pagination logic
@@ -380,7 +375,7 @@ export default function BeanFinderClient({ beans }: { beans: Bean[] }) {
   // Reset page when filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, selectedBrand, selectedOrigin, selectedRoast]);
+  }, [searchTerm, selectedBrand, selectedOrigin, selectedProcessing, selectedFlavors, selectedRoast]);
 
   // Modal handlers
   const handleCardClick = (bean: Bean) => {
@@ -428,6 +423,8 @@ export default function BeanFinderClient({ beans }: { beans: Bean[] }) {
     setSearchTerm("");
     setSelectedBrand("전체");
     setSelectedOrigin("전체");
+    setSelectedProcessing("전체");
+    setSelectedFlavors([]);
     setSelectedRoast("전체");
     setCurrentPage(1);
   };
@@ -455,7 +452,7 @@ export default function BeanFinderClient({ beans }: { beans: Bean[] }) {
       
       {/* Filter Dropdowns */}
       <div className="mb-6">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
           <FilterDropdown
             label="브랜드"
             options={brandOptions}
@@ -471,6 +468,13 @@ export default function BeanFinderClient({ beans }: { beans: Bean[] }) {
             placeholder="원산지 선택"
           />
           <FilterDropdown
+            label="가공 방식"
+            options={processingOptions}
+            selectedValue={selectedProcessing}
+            onSelect={setSelectedProcessing}
+            placeholder="가공 방식 선택"
+          />
+          <FilterDropdown
             label="로스팅"
             options={roastOptions}
             selectedValue={selectedRoast}
@@ -478,9 +482,30 @@ export default function BeanFinderClient({ beans }: { beans: Bean[] }) {
             placeholder="로스팅 선택"
           />
         </div>
+
+        <fieldset className="mb-3">
+          <legend className="mb-2 text-sm font-medium text-coffee-latte">향미 <span className="font-normal kc-caption">(선택한 향 중 하나 이상)</span></legend>
+          <div className="flex flex-wrap gap-2">
+            {BEAN_FLAVOR_GROUPS.map((group) => {
+              const selected = selectedFlavors.includes(group);
+              return <button
+                key={group}
+                type="button"
+                aria-pressed={selected}
+                className={`min-h-11 rounded-xl border px-3 py-2 text-sm ${selected
+                  ? "border-coffee-gold bg-coffee-gold text-coffee-dark font-semibold"
+                  : "border-[var(--kc-line-strong)] bg-coffee-medium text-coffee-light hover:border-coffee-gold"}`}
+                onClick={() => setSelectedFlavors((previous) => selected
+                  ? previous.filter((value) => value !== group)
+                  : [...previous, group])}
+              >{group}</button>;
+            })}
+          </div>
+        </fieldset>
         
         {/* Filter Reset Button */}
-        {(selectedBrand !== "전체" || selectedOrigin !== "전체" || selectedRoast !== "전체" || searchTerm !== "") && (
+        {(selectedBrand !== "전체" || selectedOrigin !== "전체" || selectedProcessing !== "전체"
+          || selectedFlavors.length > 0 || selectedRoast !== "전체" || searchTerm !== "") && (
           <div className="flex justify-end">
             <button
               onClick={resetFilters}
@@ -537,7 +562,7 @@ export default function BeanFinderClient({ beans }: { beans: Bean[] }) {
 
       {/* Results count */}
       <div className="mb-4 flex justify-between items-center">
-        <p className="text-sm text-coffee-latte">
+        <p className="text-sm text-coffee-latte" role="status">
           총 {filteredBeans.length}개의 원두가 있습니다
         </p>
         {totalPages > 1 && (
@@ -635,4 +660,4 @@ export default function BeanFinderClient({ beans }: { beans: Bean[] }) {
     <AlertComponent />
     </>
   );
-} 
+}

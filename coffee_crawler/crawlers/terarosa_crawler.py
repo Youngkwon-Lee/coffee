@@ -121,6 +121,7 @@ class TerarosaCrawler(BaseCrawler):
                 image = urljoin(self.product_list_url, image)
 
             note = self._clean_html(row.get("itemexplain", "") or "")
+            flavor_notes = re.split(r"\s*(?:용량|내용량|중량)\s*[:：]", note, maxsplit=1)[0].strip()
 
             bean = {
                 "cafe_id": self.cafe_id,
@@ -130,7 +131,7 @@ class TerarosaCrawler(BaseCrawler):
                 "origin": self._clean_html(row.get("datetype", "")),
                 "process": self._clean_html(row.get("datevalue", "")),
                 "description": note,
-                "flavor_notes": note,
+                "flavor_notes": flavor_notes,
                 "url": urljoin(self.product_list_url, detail_url),
                 "images": [image] if image else [],
                 "itemkey": item_key,

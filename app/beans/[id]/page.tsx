@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { TrackedExternalLink } from "@/components/CoffeeFunnelActions";
 import { StorePaymentBadge } from "@/components/StorePaymentBadge";
+import { getBeanDescription, readBeanTaste } from "@/utils/beanTaste";
 import { notFound } from "next/navigation";
 
 /**
@@ -20,8 +21,15 @@ type Bean = {
   brand?: string;
   price?: string | number;
   flavor?: string | string[];
+  flavors?: string[];
+  flavor_notes?: string;
+  origin?: string;
+  originCountry?: string;
+  process?: string;
+  processing?: string;
   roast?: string;
   desc?: string;
+  description?: string;
   link?: string;
   url?: string;
   image?: string;
@@ -68,11 +76,6 @@ async function getBean(rawId: string): Promise<Bean | null> {
   return out as Bean;
 }
 
-function flavorText(f: Bean["flavor"]): string {
-  if (!f) return "";
-  return Array.isArray(f) ? f.join(", ") : String(f);
-}
-
 function priceText(p: Bean["price"]): string {
   if (p === undefined || p === null || p === "") return "가격 문의";
   const n = Number(String(p).replace(/[^\d]/g, ""));
@@ -93,7 +96,7 @@ export async function generateMetadata({
   const bits = [
     bean.brand,
     priceText(bean.price),
-    flavorText(bean.flavor),
+    readBeanTaste(bean).notes,
     bean.roast,
   ].filter(Boolean);
 
@@ -119,7 +122,8 @@ export default async function BeanDetailPage({
   if (!bean?.name) notFound();
 
   const buyUrl = bean.link || bean.url;
-  const flavors = flavorText(bean.flavor);
+  const { origin, processing, notes } = readBeanTaste(bean);
+  const description = getBeanDescription(bean.desc || bean.description, notes);
 
   // 구조화 데이터(JSON-LD)는 넣지 않는다. 원두명·설명은 외부 로스터리 사이트에서
   // 크롤한 값이라 script 태그에 주입하면 XSS 경로가 된다. 제목·설명 메타데이터로
@@ -138,8 +142,13 @@ export default async function BeanDetailPage({
             <StorePaymentBadge storeUrl={buyUrl} />
           </div>
         </header>
-        <dl>{flavors && <div><dt>향미</dt><dd>{flavors}</dd></div>}{bean.roast && <div><dt>로스팅</dt><dd>{bean.roast}</dd></div>}</dl>
-        {bean.desc && <p className="kc-muted text-sm leading-7 mb-6">{bean.desc}</p>}
+        <dl>
+          {origin && <div><dt>원산지</dt><dd>{origin}</dd></div>}
+          {processing && <div><dt>가공 방식</dt><dd>{processing}</dd></div>}
+          {notes && <div><dt>컵노트</dt><dd>{notes}</dd></div>}
+          {bean.roast && <div><dt>로스팅</dt><dd>{bean.roast}</dd></div>}
+        </dl>
+        {description && <p className="kc-muted text-sm leading-7 mb-6">{description}</p>}
         <div className="kc-actions">{buyUrl && <TrackedExternalLink event="bean_store_open" href={buyUrl} target="_blank" rel="noopener noreferrer" className="kc-button kc-button-primary">공식몰에서 구매</TrackedExternalLink>}
           <Link href="/beans" className="kc-button kc-button-secondary">다른 원두 보기</Link></div>
         <p className="kc-caption mt-5">최종 가격·중량·재고는 판매처에서 확인해주세요. 관심 원두는 원두 탐색 화면에서 찜할 수 있습니다.</p>
