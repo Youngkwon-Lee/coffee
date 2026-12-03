@@ -72,6 +72,19 @@ jobs:
         sudo apt-get update
         sudo apt-get install -y libgl1-mesa-dev libglib2.0-0 libsm6 libxext6 libxrender-dev libgomp1 libglib2.0-dev
     
+    # Optional OCR engine. Use Ubuntu packages in the runner temp directory without sudo.
+    - name: Prepare Tesseract for detail-image cup notes
+      if: ${{ !inputs.test_mode && (env.SPECIFIC_CAFE == '' || env.SPECIFIC_CAFE == 'lowkey' || env.SPECIFIC_CAFE == 'wondoohouse') }}
+      continue-on-error: true
+      run: |
+        root=$(mktemp -d "$RUNNER_TEMP/coffee-tesseract.XXXXXXXX")
+        cd "$root"
+        apt-get download tesseract-ocr tesseract-ocr-kor tesseract-ocr-eng libtesseract5 liblept5 libarchive13t64 libgif7
+        for package in ./*.deb; do
+          dpkg-deb -x "$package" "$root"
+        done
+        echo "COFFEE_TESSERACT_ROOT=$root" >> "$GITHUB_ENV"
+
     - name: Install Python dependencies (test mode fast)
       if: ${{ github.event.inputs.test_mode == 'true' }}
       run: |

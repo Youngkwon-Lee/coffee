@@ -241,6 +241,11 @@ cafes:
       product_image: ".sct-thumb img"
       pagination_container: ".pagination"
       next_page: ".pagination .page-link"
+      product_flavor_notes: ".pcl-item-explan"
+      product_cup_note_images: '.pcl-item-explan img[src*="/data/editor/"]'
+      product_cup_note_name_pattern: '(?i)(?:에[티디]오피아|\bethiopia\b).*(?:(?<!세미)\s워시드|\swashed\b)'
+      product_cup_note_crop: [0.03, 0.755, 0.98, 0.817]
+      product_cup_note_tesseract_mode: english_panel
 
   bonanza:
     label: "보난자"
@@ -651,6 +656,7 @@ cafes:
       product_cup_note_crop: [0.04, 0.42, 0.547, 0.705]
       product_cup_note_caption_band: [0.737, 0.996]
       product_cup_note_caption_columns: [[0.118, 0.249], [0.292, 0.475], [0.493, 0.679], [0.681, 0.994]]
+      product_cup_note_tesseract_mode: korean_captions
       skip_product_marker: 'img[alt="품절"]'
       pagination_next: '.xans-product-normalpaging > a[href]:-soup-contains("다음 페이지")'
       product_number_pattern: '^/product/[^/]+/([0-9]+)/'
