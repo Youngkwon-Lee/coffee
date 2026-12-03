@@ -39,6 +39,10 @@ class CupNoteTests(unittest.TestCase):
             cached_text = f'Cup Notes: Red wine, cherry, {heading}, Gedeb'
             self.assertEqual(extract_cup_notes([box(10, 10, 180, cached_text)]), 'Red wine, cherry')
 
+    def test_normalizes_verified_character_confusions(self):
+        text = 'Cup Notes: Red Apple, Plurn, Peach, Cararnel, Golden Syrup'
+        self.assertEqual(extract_cup_notes([box(10, 10, 200, text)]), 'Red Apple, Plum, Peach, Caramel, Golden Syrup')
+
     def test_same_image_is_recognized_once_across_crawlers(self):
         png = BytesIO()
         Image.new('RGB', (24, 24), color='white').save(png, format='PNG')

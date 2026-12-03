@@ -71,6 +71,9 @@ def extract_cup_notes(detections):
 
 
 def _clean_note_values(value):
+    # Common rn/m confusions verified against the original flavor card.
+    value = re.sub(r'\bplurn\b', 'Plum', value, flags=re.I)
+    value = re.sub(r'\bcararnel\b', 'Caramel', value, flags=re.I)
     notes = [piece.strip(' .:') for piece in SEPARATOR.split(value) if piece.strip(' .:')]
     next_field = next((i for i, note in enumerate(notes) if FIELD.match(note)), len(notes))
     notes = notes[:next_field]
