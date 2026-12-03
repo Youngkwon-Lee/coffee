@@ -122,7 +122,7 @@ class SelectorTests(unittest.TestCase):
         crawler = HtmlCrawler('coffee304', self.config['cafes']['coffee304'])
         product_url = 'https://www.304coffee.co.kr/product/detail.html?product_no=279'
         image_url = 'https://www.304coffee.co.kr/web/upload/NNEditor/cup.png'
-        page = '<div id="prdDetail"><img src="/web/upload/NNEditor/cup.png"></div>'
+        page = '<div id="prdDetail"><img ec-data-src="/web/upload/NNEditor/cup.png"></div>'
         with patch.object(crawler, '_safe_request', return_value=(SimpleNamespace(text=page), True)):
             with patch('coffee_crawler.crawlers.html_crawler.CupNoteImages') as factory:
                 reader = factory.return_value

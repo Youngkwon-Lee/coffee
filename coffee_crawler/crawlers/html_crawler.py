@@ -669,7 +669,7 @@ class HtmlCrawler(BaseCrawler):
     def _read_image_flavor_notes(self, soup, product_url, selector):
         pending = {}
         for image in soup.select(selector, limit=2):
-            relative = image.get('data-src') or image.get('src')
+            relative = image.get('ec-data-src') or image.get('data-src') or image.get('src')
             if not relative:
                 continue
             image_url = urljoin(product_url, relative)
