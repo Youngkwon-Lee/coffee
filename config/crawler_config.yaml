@@ -94,6 +94,31 @@ cafes:
       canonical_product_path: "https://m.momos.co.kr/shop_view/?idx={}"
       product_number_pattern: '[?&]idx=(\d+)(?:&|$)'
 
+  ikongcoffee:
+    label: "아이콩커피"
+    type: "html"
+    # 공식 싱글오리진 원두 카테고리만 수집한다. 콜드브루와 드립백은 다른 카테고리다.
+    url: "https://m.ikongcoffee.com/product/list.html?cate_no=24"
+    additional_list_urls:
+      - "https://m.ikongcoffee.com/product/list.html?cate_no=25"
+      - "https://m.ikongcoffee.com/product/list.html?cate_no=26"
+    active: true
+    include_keywords: ["원두"]
+    pagination_max_pages: 8
+    selectors:
+      product_list_container: ".xans-product-listnormal .prdList"
+      product_item: ":scope > li"
+      product_link: ".name a"
+      product_title: ".name a"
+      product_price: '.xans-product-listitem > li:has(.title:-soup-contains("판매가")) > span:first-of-type'
+      product_image: "img.thumb"
+      product_list_flavor_notes: '.xans-product-listitem > li:has(.title:-soup-contains("상품 간략설명")) > span:first-of-type'
+      product_list_flavor_notes_hashtags: true
+      pagination_next: ".xans-product-normalpaging > a.btnNext"
+      skip_product_marker: 'img[alt="품절"]'
+      product_number_pattern: '^/product/[^/]+/([0-9]+)/'
+      canonical_product_path: "/product/detail.html?product_no={}"
+
   tailorcoffee:
     label: "테일러커피"
     type: "html"
