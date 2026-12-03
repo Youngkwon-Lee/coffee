@@ -16,6 +16,7 @@ FIELD = re.compile(
     r'^(?:region|origin|producer|farm|washing\s+station|grade|variety|varietal|'
     r'process(?:ing)?|altitude|roast|지역|원산지|생산자|품종|가공|고도)\b', re.I,
 )
+CAPTION_LABEL = re.compile(r'(?:' + LABEL + r'|플\s*레\s*이\s*버)\s*[:：]?', re.I)
 SEPARATOR = re.compile(r'\s*[,·/•;]\s*')
 MAX_BYTES = 6 * 1024 * 1024
 MAX_PIXELS = 6_000_000
@@ -70,6 +71,28 @@ def extract_cup_notes(detections):
     return ''
 
 
+def _has_caption_heading(detections, band_top):
+    for corners, text, confidence in detections:
+        # Require an exact label here. The separate captions still use a higher cutoff.
+        if confidence >= .40 and CAPTION_LABEL.fullmatch(' '.join(text.split())):
+            ys = [y for _, y in corners]
+            if (min(ys) + max(ys)) / 2 < band_top:
+                return True
+    return False
+
+
+def _read_caption(detections):
+    words = []
+    for corners, text, confidence in detections:
+        text = ' '.join(text.split())
+        if confidence < .55 or not re.fullmatch(r'[가-힣][가-힣 \-]*[가-힣]', text):
+            return ''
+        if FIELD.match(text) or CAPTION_LABEL.fullmatch(text):
+            return ''
+        words.append((min(x for x, _ in corners), text))
+    return ' '.join(text for _, text in sorted(words))
+
+
 def _clean_note_values(value):
     # Common rn/m confusions verified against the original flavor card.
     value = re.sub(r'\bplurn\b', 'Plum', value, flags=re.I)
@@ -86,10 +109,12 @@ def _clean_note_values(value):
 
 
 class CupNoteImages:
-    def __init__(self, recognize, logger, crop=None):
+    def __init__(self, recognize, logger, crop=None, caption_band=None, caption_columns=None):
         self.recognize = recognize
         self.logger = logger
         self.crop = tuple(crop or ())
+        self.caption_band = tuple(caption_band or ())
+        self.caption_columns = tuple(tuple(column) for column in (caption_columns or ()))
         default_root = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache')
         self.cache = Path(os.environ.get('COFFEE_CUP_NOTE_CACHE') or default_root / 'coffee-crawler') / CACHE_VERSION
         self.remaining = MAX_FRESH_OCR
@@ -97,8 +122,9 @@ class CupNoteImages:
     def read(self, image_url, product_url):
         """Return verified notes, an empty string for no notes, or None on a transient failure."""
         try:
-            with requests.get(image_url, headers={'Referer': product_url, 'User-Agent': 'Mozilla/5.0'},
-                              timeout=(4, 8), stream=True, allow_redirects=False) as response:
+            headers = {'Referer': requests.utils.requote_uri(product_url), 'User-Agent': 'Mozilla/5.0'}
+            with requests.get(image_url, headers=headers, timeout=(4, 8), stream=True,
+                              allow_redirects=False) as response:
                 if response.status_code != 200 or response.headers.get('Content-Type', '').split(';')[0] not in {
                     'image/jpeg', 'image/png', 'image/webp'
                 }:
@@ -109,7 +135,10 @@ class CupNoteImages:
                     if len(image) > MAX_BYTES:
                         return ''
 
-            digest = hashlib.sha256(repr(self.crop).encode())
+            layout = self.crop
+            if self.caption_columns:
+                layout = (self.crop, self.caption_band, self.caption_columns)
+            digest = hashlib.sha256(repr(layout).encode())
             digest.update(image)
             key = self.cache / digest.hexdigest()
             try:
@@ -120,27 +149,54 @@ class CupNoteImages:
             if not self.remaining:
                 return None
             from PIL import Image
-            payload = bytes(image)
-            with Image.open(BytesIO(payload)) as source:
-                if source.width * source.height > MAX_PIXELS:
+            with Image.open(BytesIO(image)) as source:
+                width, height = source.size
+                if width * height > MAX_PIXELS:
                     return ''
+                self.remaining -= 1
+                card = source
                 if self.crop:
-                    width, height = source.size
                     left, top, right, bottom = self.crop
-                    region = (round(left * width), round(top * height), round(right * width), round(bottom * height))
-                    buffer = BytesIO()
-                    source.crop(region).convert('RGB').save(buffer, format='PNG')
-                    payload = buffer.getvalue()
-            self.remaining -= 1
-            detections = self.recognize(payload)
-            if detections is None:
-                return None
-            notes = extract_cup_notes(detections)
+                    card = source.crop((round(left * width), round(top * height),
+                                        round(right * width), round(bottom * height))).convert('RGB')
+                payload = self._png(card) if self.crop else bytes(image)
+                detections = self.recognize(payload)
+                if detections is None:
+                    return None
+                notes = (self._read_illustrated_notes(card, detections)
+                         if self.caption_columns else extract_cup_notes(detections))
+                if notes is None:
+                    return None
             self._save(key, notes)
             return notes
         except (OSError, ValueError, requests.RequestException) as exc:
             self.logger.info("컵노트 이미지 처리 보류: %s", exc)
             return None
+
+    @staticmethod
+    def _png(image):
+        buffer = BytesIO()
+        image.save(buffer, format='PNG')
+        return buffer.getvalue()
+
+    def _read_illustrated_notes(self, card, detections):
+        from PIL import Image
+
+        width, height = card.size
+        top, bottom = [round(height * fraction) for fraction in self.caption_band]
+        if not _has_caption_heading(detections, top):
+            return ''
+
+        captions = []
+        for left, right in self.caption_columns:
+            cell = card.crop((round(left * width), top, round(right * width), bottom))
+            cell = cell.resize((cell.width * 2, cell.height * 2), Image.Resampling.LANCZOS)
+            words = self.recognize(self._png(cell))
+            if words is None:
+                return None
+            if caption := _read_caption(words):
+                captions.append(caption)
+        return _clean_note_values(', '.join(captions))
 
     def _save(self, key, notes):
         temporary = None

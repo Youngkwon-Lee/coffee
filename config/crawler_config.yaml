@@ -154,6 +154,13 @@ cafes:
       product_image: "img"
       fetch_product_detail: true
       product_description: ".sp-product-spec"
+      product_flavor_notes: "#prdDetail #sp-detail-description"
+      product_cup_note_images: '#prdDetail #sp-detail-description img:is([ec-data-src*="/web/upload/NNEditor/"], [src*="/web/upload/NNEditor/"])'
+      product_cup_note_name_pattern: '(?i)(?:에[티디]오피아|\bethiopia\b).*(?:(?<!세미)\s워시드|\swashed\b)'
+      product_cup_note_crop: [0.02, 0.595, 0.98, 0.716]
+      # Caption row and columns are relative to the crop above.
+      product_cup_note_caption_band: [0.745, 0.985]
+      product_cup_note_caption_columns: [[0.141, 0.340], [0.521, 0.656], [0.802, 0.985]]
 
   defaultvalue:
     label: "디폴트벨류"
@@ -638,6 +645,12 @@ cafes:
       product_title: ".name a > span:last-child"
       product_price: '.xans-product-listitem > li:has(.title:-soup-contains("판매가")) > span:first-of-type'
       product_image: 'img[id^="eListPrdImage"]'
+      product_flavor_notes: "#prdDetail"
+      product_cup_note_images: '#prdDetail img:is([ec-data-src*="/web/upload/NNEditor/"], [src*="/web/upload/NNEditor/"])'
+      product_cup_note_name_pattern: '(?i)(?:에[티디]오피아|\bethiopia\b).*(?:(?<!세미)\s워시드|\swashed\b)'
+      product_cup_note_crop: [0.04, 0.42, 0.547, 0.705]
+      product_cup_note_caption_band: [0.737, 0.996]
+      product_cup_note_caption_columns: [[0.118, 0.249], [0.292, 0.475], [0.493, 0.679], [0.681, 0.994]]
       skip_product_marker: 'img[alt="품절"]'
       pagination_next: '.xans-product-normalpaging > a[href]:-soup-contains("다음 페이지")'
       product_number_pattern: '^/product/[^/]+/([0-9]+)/'
