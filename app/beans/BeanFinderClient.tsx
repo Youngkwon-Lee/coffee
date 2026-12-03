@@ -5,6 +5,8 @@ import { Heart } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { db, auth } from "@/firebase";
 import { reportCoffeeFunnel } from "@/lib/reportCoffeeFunnel";
+import { TrackedExternalLink } from "@/components/CoffeeFunnelActions";
+import { StorePaymentBadge } from "@/components/StorePaymentBadge";
 import { collection, setDoc, deleteDoc, doc, getDocs } from "firebase/firestore";
 import { onAuthStateChanged, User } from "firebase/auth";
 import BeanDetailModal from "../components/BeanDetailModal";
@@ -101,9 +103,12 @@ function BeanCard({ bean, onToggleWishlist, isWishlisted, onCardClick, inCompare
           )}
         </h3>
         
-        <p className="text-sm text-coffee-latte mb-2">
-          {bean.brand && `${bean.brand} • `}{formatPrice(bean.price)}
-        </p>
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <p className="text-sm text-coffee-latte">
+            {bean.brand && `${bean.brand} • `}{formatPrice(bean.price)}
+          </p>
+          <StorePaymentBadge storeUrl={bean.link} />
+        </div>
         
         {/* Flavor Tags */}
         <div className="flex flex-wrap gap-1 mb-2">
@@ -129,26 +134,26 @@ function BeanCard({ bean, onToggleWishlist, isWishlisted, onCardClick, inCompare
           </p>
         )}
 
-        <div className="mt-3 flex items-center gap-2 flex-wrap" onClick={(e) => e.stopPropagation()}>
+        <div className="mt-3 flex flex-wrap items-center gap-2" onClick={(e) => e.stopPropagation()}>
+          {bean.link && (
+            <TrackedExternalLink
+              event="bean_store_open"
+              href={String(bean.link)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="kc-button kc-button-primary w-full sm:w-auto"
+            >
+              공식몰에서 구매
+            </TrackedExternalLink>
+          )}
           <button
             type="button"
+            aria-pressed={inCompare}
             onClick={() => onToggleCompare(bean)}
-            className={`text-xs px-2 py-1 rounded border ${inCompare ? "bg-[var(--kc-raised)] border-coffee-gold text-coffee-gold" : "bg-coffee-dark border-coffee-gold/30 text-coffee-light"}`}
+            className="kc-text-link px-1"
           >
             {inCompare ? "비교함 해제" : "비교함 담기"}
           </button>
-
-          {bean.link && (
-            <a
-              href={String(bean.link)}
-              target="_blank"
-              rel="noreferrer"
-              onClick={() => reportCoffeeFunnel("bean_store_open")}
-              className="text-xs px-2 py-1 rounded bg-coffee-gold/20 border border-coffee-gold/40 text-coffee-gold"
-            >
-              구매하기
-            </a>
-          )}
         </div>
       </div>
     </div>

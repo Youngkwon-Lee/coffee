@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { TrackedExternalLink } from "@/components/CoffeeFunnelActions";
+import { StorePaymentBadge } from "@/components/StorePaymentBadge";
 import { notFound } from "next/navigation";
 
 /**
@@ -128,10 +129,18 @@ export default async function BeanDetailPage({
     <nav aria-label="현재 위치" className="kc-caption mb-5"><Link href="/beans" className="kc-text-link">원두 탐색</Link><span aria-hidden="true"> / </span>{bean.brand || "원두"}</nav>
     <article className="card-coffee kc-product">
       <div>{bean.image ? <img src={bean.image} alt={bean.name} width={480} height={480} className="kc-product-image" loading="lazy" /> : <div className="kc-product-image flex items-center justify-center"><span className="kc-muted">원두 정보</span></div>}</div>
-      <div><header><p className="kc-eyebrow">{bean.brand || "KINELO COFFEE"}</p><h1>{bean.name}</h1><p className="kc-price">{priceText(bean.price)}</p></header>
+      <div>
+        <header>
+          <p className="kc-eyebrow">{bean.brand || "KINELO COFFEE"}</p>
+          <h1>{bean.name}</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="kc-price">{priceText(bean.price)}</p>
+            <StorePaymentBadge storeUrl={buyUrl} />
+          </div>
+        </header>
         <dl>{flavors && <div><dt>향미</dt><dd>{flavors}</dd></div>}{bean.roast && <div><dt>로스팅</dt><dd>{bean.roast}</dd></div>}</dl>
         {bean.desc && <p className="kc-muted text-sm leading-7 mb-6">{bean.desc}</p>}
-        <div className="kc-actions">{buyUrl && <TrackedExternalLink event="bean_store_open" href={buyUrl} target="_blank" rel="noopener noreferrer" className="kc-button kc-button-primary">판매처에서 확인</TrackedExternalLink>}
+        <div className="kc-actions">{buyUrl && <TrackedExternalLink event="bean_store_open" href={buyUrl} target="_blank" rel="noopener noreferrer" className="kc-button kc-button-primary">공식몰에서 구매</TrackedExternalLink>}
           <Link href="/beans" className="kc-button kc-button-secondary">다른 원두 보기</Link></div>
         <p className="kc-caption mt-5">최종 가격·중량·재고는 판매처에서 확인해주세요. 관심 원두는 원두 탐색 화면에서 찜할 수 있습니다.</p>
       </div>
