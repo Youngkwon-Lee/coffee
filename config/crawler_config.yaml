@@ -159,7 +159,7 @@ cafes:
       product_cup_note_name_pattern: '(?i)(?:에[티디]오피아|\bethiopia\b).*(?:(?<!세미)\s워시드|\swashed\b)'
       product_cup_note_crop: [0.02, 0.595, 0.98, 0.716]
       # Caption row and columns are relative to the crop above.
-      product_cup_note_caption_band: [0.744, 0.983]
+      product_cup_note_caption_band: [0.745, 0.985]
       product_cup_note_caption_columns: [[0.141, 0.340], [0.521, 0.656], [0.802, 0.985]]
 
   defaultvalue:

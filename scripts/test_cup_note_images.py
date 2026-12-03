@@ -55,7 +55,7 @@ class CupNoteTests(unittest.TestCase):
         )
         self.assertEqual(reader._read_illustrated_notes(card, [box(20, 96, 80, '테이스팅 노트')]), '')
         recognize.assert_not_called()
-        self.assertEqual(reader._read_illustrated_notes(card, [box(5, 10, 150, '테이스팅 노트')]),
+        self.assertEqual(reader._read_illustrated_notes(card, [box(5, 10, 150, '테이스팅 노트', .42)]),
                          '달콤한 꽃향, 살구')
         sizes = [Image.open(BytesIO(args[0])).size for args, _ in recognize.call_args_list]
         self.assertEqual(sizes, [(216, 60)] * 3)

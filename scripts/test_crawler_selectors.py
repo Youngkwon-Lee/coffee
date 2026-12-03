@@ -86,6 +86,7 @@ class SelectorTests(unittest.TestCase):
         crawler = HtmlCrawler('elcafe', self.config['cafes']['elcafe'])
         url = 'https://elcafe.co.kr/product/detail.html?product_no=1018'
         html = '''
+            <div class="sp-product-spec">상품 소개</div>
             <div id="prdDetail">
               <img src="/web/upload/NNEditor/banner.jpg">
               <div id="sp-detail-description">
@@ -96,9 +97,11 @@ class SelectorTests(unittest.TestCase):
         '''
         response = SimpleNamespace(text=html)
         with patch.object(crawler, '_safe_request', return_value=(response, True)):
-            with patch('coffee_crawler.crawlers.html_crawler.CupNoteImages') as reader:
+            with patch.object(crawler, '_extract_text_from_image', return_value=''), \
+                    patch('coffee_crawler.crawlers.html_crawler.CupNoteImages') as reader:
                 reader.return_value.read.side_effect = ['', '청포도, 살구, 라벤더']
                 self.assertEqual(crawler._fetch_product_detail(url), {
+                    'description': '상품 소개',
                     'flavor_notes': '청포도, 살구, 라벤더',
                     'flavor_notes_image': 'https://elcafe.co.kr/web/upload/NNEditor/notes.jpg',
                 })
@@ -107,7 +110,10 @@ class SelectorTests(unittest.TestCase):
                 reader.reset_mock()
                 response.text = html.replace('<img ec-data-src="/web/upload/NNEditor/notes.jpg">',
                                              '테이스팅 노트: 복숭아, 홍차')
-                self.assertEqual(crawler._fetch_product_detail(url), {'flavor_notes': '복숭아, 홍차'})
+                self.assertEqual(crawler._fetch_product_detail(url),
+                                 {'description': '상품 소개', 'flavor_notes': '복숭아, 홍차'})
+                self.assertEqual(crawler._fetch_product_detail(url, read_flavors=False),
+                                 {'description': '상품 소개'})
                 reader.return_value.read.assert_not_called()
 
     def test_ikong_crawl_extracts_tasting_tags_from_single_origin_cards(self):

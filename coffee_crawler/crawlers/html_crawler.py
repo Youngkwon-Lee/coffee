@@ -251,6 +251,7 @@ class HtmlCrawler(BaseCrawler):
                         continue
 
                     product_url = None
+                    read_flavors = False
                     if self.selectors.get('product_flavor_notes') or self.selectors.get('product_cup_note_images'):
                         if not self._should_include(bean_info):
                             continue
@@ -262,12 +263,13 @@ class HtmlCrawler(BaseCrawler):
                                 and parsed_link.scheme == 'https'
                                 and parsed_link.netloc == urlparse(list_url).netloc):
                             product_url = link
-                    elif self.selectors.get('fetch_product_detail', False):
+                            read_flavors = True
+                    if not product_url and self.selectors.get('fetch_product_detail', False):
                         product_url = bean_info.get('url')
 
                     if product_url:
                         time.sleep(self.page_delay)
-                        detailed_info = self._fetch_product_detail(product_url)
+                        detailed_info = self._fetch_product_detail(product_url, read_flavors=read_flavors)
                         if detailed_info:
                             bean_info.update(detailed_info)
                     results.append(bean_info)
@@ -465,12 +467,13 @@ class HtmlCrawler(BaseCrawler):
         
         return {**bean.to_dict(), **offer_fields}
     
-    def _fetch_product_detail(self, product_url: str) -> Optional[Dict[str, Any]]:
+    def _fetch_product_detail(self, product_url: str, *, read_flavors: bool = True) -> Optional[Dict[str, Any]]:
         """
         상품 상세 정보 가져오기
         
         Args:
             product_url: 상품 상세 페이지 URL
+            read_flavors: 컵노트 텍스트 및 이미지 확인 여부
             
         Returns:
             상세 정보 딕셔너리
@@ -491,19 +494,18 @@ class HtmlCrawler(BaseCrawler):
             response.encoding = self.encoding
             soup = BeautifulSoup(response.text, 'html.parser')
 
+            details = {}
             text_selector = self.selectors.get('product_flavor_notes')
             image_selector = self.selectors.get('product_cup_note_images')
-            if text_selector or image_selector:
-                if text_selector:
-                    flavor_element = soup.select_one(text_selector)
-                    if flavor_element and (notes := self._read_labeled_flavor_notes(flavor_element)):
-                        return {'flavor_notes': notes}
-                if image_selector:
-                    return self._read_image_flavor_notes(soup, product_url, image_selector)
-                return None
-            
-            # 상세 정보 딕셔너리
-            details = {}
+            if read_flavors and (text_selector or image_selector):
+                flavor_element = soup.select_one(text_selector) if text_selector else None
+                notes = self._read_labeled_flavor_notes(flavor_element) if flavor_element else ''
+                if notes:
+                    details['flavor_notes'] = notes
+                elif image_selector:
+                    details.update(self._read_image_flavor_notes(soup, product_url, image_selector))
+                if not self.selectors.get('fetch_product_detail'):
+                    return details
             
             # 설명 추출
             if 'product_description' in self.selectors:

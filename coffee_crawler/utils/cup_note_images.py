@@ -73,7 +73,8 @@ def extract_cup_notes(detections):
 
 def _has_caption_heading(detections, band_top):
     for corners, text, confidence in detections:
-        if confidence >= .55 and CAPTION_LABEL.fullmatch(' '.join(text.split())):
+        # Require an exact label here. The separate captions still use a higher cutoff.
+        if confidence >= .40 and CAPTION_LABEL.fullmatch(' '.join(text.split())):
             ys = [y for _, y in corners]
             if (min(ys) + max(ys)) / 2 < band_top:
                 return True
