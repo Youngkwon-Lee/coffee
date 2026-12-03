@@ -4,6 +4,7 @@ import hashlib
 import logging
 import os
 import re
+import subprocess
 import tempfile
 from io import BytesIO
 from pathlib import Path
@@ -16,6 +17,7 @@ FIELD = re.compile(
     r'^(?:region|origin|producer|farm|washing\s+station|grade|variety|varietal|'
     r'process(?:ing)?|altitude|roast|지역|원산지|생산자|품종|가공|고도)\b', re.I,
 )
+KOREAN_CAPTION = re.compile(r'[가-힣][가-힣 \-]*[가-힣]')
 CAPTION_LABEL = re.compile(r'(?:' + LABEL + r'|플\s*레\s*이\s*버)\s*[:：]?', re.I)
 SEPARATOR = re.compile(r'\s*[,·/•;]\s*')
 MAX_BYTES = 6 * 1024 * 1024
@@ -85,13 +87,41 @@ def _read_caption(detections):
     words = []
     for corners, text, confidence in detections:
         text = ' '.join(text.split())
-        if confidence < .55 or not re.fullmatch(r'[가-힣][가-힣 \-]*[가-힣]', text):
+        if confidence < .55 or not KOREAN_CAPTION.fullmatch(text):
             return ''
         if FIELD.match(text) or CAPTION_LABEL.fullmatch(text):
             return ''
         words.append((min(x for x, _ in corners), text))
     return ' '.join(text for _, text in sorted(words))
 
+
+def _read_tesseract_lines(payload, logger, language, page_mode):
+    """Keep Tesseract's spacing and punctuation after checking every word's confidence."""
+    command = ['tesseract']
+    env = {**os.environ, 'OMP_THREAD_LIMIT': '1'}
+    if runtime := os.environ.get('COFFEE_TESSERACT_ROOT'):
+        root = Path(runtime)
+        command = [str(root / 'usr/bin/tesseract'), '--tessdata-dir',
+                   str(root / 'usr/share/tesseract-ocr/5/tessdata')]
+        env['LD_LIBRARY_PATH'] = str(root / 'usr/lib/x86_64-linux-gnu')
+    command += ['stdin', 'stdout', '-l', language, '--psm', page_mode,
+                '-c', 'preserve_interword_spaces=1', 'txt', 'tsv']
+    try:
+        output = subprocess.run(command, input=payload, capture_output=True, timeout=8, check=True, env=env)
+    except (OSError, subprocess.SubprocessError) as exc:
+        logger.info("Tesseract 컵노트 OCR 보류: %s", exc)
+        return None
+
+    # The plain result preserves word spacing. TSV supplies per-word confidence.
+    rows = [line.split('\t') for line in output.stdout.decode('utf-8').splitlines() if line.strip()]
+    lines = [' '.join(row[0].split()) for row in rows if len(row) == 1]
+    words = [row for row in rows if len(row) == 12 and row[0] == '5']
+    if not words or any(float(row[10]) < 80 for row in words):
+        return []
+    if ''.join(part for line in lines for part in line.split()) != ''.join(
+            part for row in words for part in row[11].split()):
+        return []
+    return lines
 
 def _clean_note_values(value):
     # Common rn/m confusions verified against the original flavor card.
@@ -109,12 +139,14 @@ def _clean_note_values(value):
 
 
 class CupNoteImages:
-    def __init__(self, recognize, logger, crop=None, caption_band=None, caption_columns=None):
+    def __init__(self, recognize, logger, crop=None, caption_band=None, caption_columns=None,
+                 tesseract_mode=None):
         self.recognize = recognize
         self.logger = logger
         self.crop = tuple(crop or ())
         self.caption_band = tuple(caption_band or ())
         self.caption_columns = tuple(tuple(column) for column in (caption_columns or ()))
+        self.tesseract_mode = tesseract_mode
         default_root = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache')
         self.cache = Path(os.environ.get('COFFEE_CUP_NOTE_CACHE') or default_root / 'coffee-crawler') / CACHE_VERSION
         self.remaining = MAX_FRESH_OCR
@@ -138,6 +170,8 @@ class CupNoteImages:
             layout = self.crop
             if self.caption_columns:
                 layout = (self.crop, self.caption_band, self.caption_columns)
+            if self.tesseract_mode:
+                layout = (layout, self.tesseract_mode)
             digest = hashlib.sha256(repr(layout).encode())
             digest.update(image)
             key = self.cache / digest.hexdigest()
@@ -158,15 +192,28 @@ class CupNoteImages:
                 if self.crop:
                     left, top, right, bottom = self.crop
                     card = source.crop((round(left * width), round(top * height),
-                                        round(right * width), round(bottom * height))).convert('RGB')
+                                        round(right * width), round(bottom * height)))
+                    if 'A' in card.getbands() or 'transparency' in card.info:
+                        layer = card.convert('RGBA')
+                        card = Image.new('RGB', layer.size, 'white')
+                        card.paste(layer, mask=layer.getchannel('A'))
+                    else:
+                        card = card.convert('RGB')
                 payload = self._png(card) if self.crop else bytes(image)
-                detections = self.recognize(payload)
-                if detections is None:
-                    return None
-                notes = (self._read_illustrated_notes(card, detections)
-                         if self.caption_columns else extract_cup_notes(detections))
-                if notes is None:
-                    return None
+                if self.tesseract_mode == 'english_panel':
+                    lines = _read_tesseract_lines(payload, self.logger, 'eng', '6')
+                    if lines is None:
+                        return None
+                    notes = (_clean_note_values(' '.join(lines[1:]))
+                             if lines and CAPTION_LABEL.fullmatch(lines[0]) else '')
+                else:
+                    detections = self.recognize(payload)
+                    if detections is None:
+                        return None
+                    notes = (self._read_illustrated_notes(card, detections)
+                             if self.caption_columns else extract_cup_notes(detections))
+                    if notes is None:
+                        return None
             self._save(key, notes)
             return notes
         except (OSError, ValueError, requests.RequestException) as exc:
@@ -191,10 +238,19 @@ class CupNoteImages:
         for left, right in self.caption_columns:
             cell = card.crop((round(left * width), top, round(right * width), bottom))
             cell = cell.resize((cell.width * 2, cell.height * 2), Image.Resampling.LANCZOS)
-            words = self.recognize(self._png(cell))
+            payload = self._png(cell)
+            words = self.recognize(payload)
             if words is None:
                 return None
-            if caption := _read_caption(words):
+            caption = _read_caption(words)
+            if not caption and self.tesseract_mode == 'korean_captions':
+                lines = _read_tesseract_lines(payload, self.logger, 'kor', '7')
+                if lines is None:
+                    return None
+                if len(lines) == 1 and KOREAN_CAPTION.fullmatch(lines[0]) and not (
+                        FIELD.match(lines[0]) or CAPTION_LABEL.fullmatch(lines[0])):
+                    caption = lines[0]
+            if caption:
                 captions.append(caption)
         return _clean_note_values(', '.join(captions))
 

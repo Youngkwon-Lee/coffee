@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, Mock, patch
 
 from PIL import Image
 
-from coffee_crawler.utils.cup_note_images import CupNoteImages, extract_cup_notes
+from coffee_crawler.utils.cup_note_images import CupNoteImages, _read_tesseract_lines, extract_cup_notes
 
 
 def box(x, y, width, text, confidence=.95):
@@ -59,6 +59,37 @@ class CupNoteTests(unittest.TestCase):
                          '달콤한 꽃향, 살구')
         sizes = [Image.open(BytesIO(args[0])).size for args, _ in recognize.call_args_list]
         self.assertEqual(sizes, [(216, 60)] * 3)
+
+    def test_korean_ocr_keeps_spacing_and_rejects_unreliable_tokens(self):
+        row = '5\t1\t1\t1\t1\t1\t0\t0\t20\t20\t{}\t{}'
+        output = '\n'.join([row.format(96, '꽃'), row.format(91, '향'), row.format(95, '여운'), '꽃향 여운'])
+        with patch('coffee_crawler.utils.cup_note_images.subprocess.run') as run:
+            run.return_value.stdout = output.encode()
+            self.assertEqual(_read_tesseract_lines(b'', logging.getLogger(__name__), 'kor', '7'), ['꽃향 여운'])
+            run.return_value.stdout = output.replace('91', '61').encode()
+            self.assertEqual(_read_tesseract_lines(b'', logging.getLogger(__name__), 'kor', '7'), [])
+
+    def test_english_panel_requires_heading_and_composites_transparent_images(self):
+        png = BytesIO()
+        Image.new('RGBA', (24, 24), color=(0, 0, 0, 0)).save(png, format='PNG')
+        response = MagicMock(status_code=200, headers={'Content-Type': 'image/png'})
+        response.__enter__.return_value = response
+        response.iter_content.side_effect = lambda **kwargs: iter([png.getvalue()])
+        url = 'https://coffee.example/detail.png'
+        recognize = Mock()
+
+        def read_panel(payload, *_):
+            with Image.open(BytesIO(payload)) as panel:
+                self.assertEqual(panel.getpixel((0, 0)), (255, 255, 255))
+            return ['Cup note', 'Peach, Lemon Myrtle,', 'Acacia Honey']
+
+        with tempfile.TemporaryDirectory() as cache, patch.dict('os.environ', {'COFFEE_CUP_NOTE_CACHE': cache}):
+            with patch('coffee_crawler.utils.cup_note_images.requests.get', return_value=response), \
+                    patch('coffee_crawler.utils.cup_note_images._read_tesseract_lines', side_effect=read_panel):
+                reader = CupNoteImages(recognize, logging.getLogger(__name__),
+                                       crop=(0, 0, 1, 1), tesseract_mode='english_panel')
+                self.assertEqual(reader.read(url, url), 'Peach, Lemon Myrtle, Acacia Honey')
+        recognize.assert_not_called()
 
     def test_same_image_is_recognized_once_across_crawlers(self):
         png = BytesIO()

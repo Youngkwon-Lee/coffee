@@ -685,6 +685,7 @@ class HtmlCrawler(BaseCrawler):
                     self._recognize_cup_note_image, self.logger, self.selectors.get('product_cup_note_crop'),
                     self.selectors.get('product_cup_note_caption_band'),
                     self.selectors.get('product_cup_note_caption_columns'),
+                    tesseract_mode=self.selectors.get('product_cup_note_tesseract_mode'),
                 )
             notes = self.cup_note_images.read(image_url, product_url)
             if notes:
