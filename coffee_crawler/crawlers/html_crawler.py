@@ -254,9 +254,11 @@ class HtmlCrawler(BaseCrawler):
                     if self.selectors.get('product_flavor_notes') or self.selectors.get('product_cup_note_images'):
                         if not self._should_include(bean_info):
                             continue
+                        name_pattern = self.selectors.get('product_cup_note_name_pattern')
                         link = bean_info.get('link', '')
                         parsed_link = urlparse(link)
                         if (not (bean_info.get('flavor_notes') or bean_info.get('flavor'))
+                                and (not name_pattern or re.search(name_pattern, bean_info['name']))
                                 and parsed_link.scheme == 'https'
                                 and parsed_link.netloc == urlparse(list_url).netloc):
                             product_url = link
@@ -679,6 +681,7 @@ class HtmlCrawler(BaseCrawler):
             if self.cup_note_images is None:
                 self.cup_note_images = CupNoteImages(
                     self._recognize_cup_note_image, self.logger, self.selectors.get('product_cup_note_crop'),
+                    self.selectors.get('product_cup_note_caption_band'),
                 )
             notes = self.cup_note_images.read(image_url, product_url)
             if notes:

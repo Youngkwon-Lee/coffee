@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, Mock, patch
 
 from PIL import Image
 
-from coffee_crawler.utils.cup_note_images import CupNoteImages, extract_cup_notes
+from coffee_crawler.utils.cup_note_images import CupNoteImages, extract_cup_note_captions, extract_cup_notes
 
 
 def box(x, y, width, text, confidence=.95):
@@ -42,6 +42,14 @@ class CupNoteTests(unittest.TestCase):
     def test_normalizes_verified_character_confusions(self):
         text = 'Cup Notes: Red Apple, Plurn, Peach, Cararnel, Golden Syrup'
         self.assertEqual(extract_cup_notes([box(10, 10, 200, text)]), 'Red Apple, Plum, Peach, Caramel, Golden Syrup')
+
+    def test_illustrated_notes_require_heading_and_use_only_caption_band(self):
+        decorations = [box(12, 40, 90, 'DECORATION'), box(60, 96, 80, '로스팅 포인트')]
+        captions = [box(280, 73, 70, '라벤더'), box(20, 75, 80, '청포도'), box(150, 74, 70, '살구')]
+        heading = box(5, 10, 150, '테이스팅 노트')
+        self.assertEqual(extract_cup_note_captions(captions + decorations, 125, (.52, .75)), '')
+        self.assertEqual(extract_cup_note_captions([heading] + captions + decorations, 125, (.52, .75)),
+                         '청포도, 살구, 라벤더')
 
     def test_same_image_is_recognized_once_across_crawlers(self):
         png = BytesIO()

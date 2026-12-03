@@ -70,6 +70,27 @@ def extract_cup_notes(detections):
     return ''
 
 
+def extract_cup_note_captions(detections, image_height, caption_band):
+    """Read the caption row below an explicit flavor heading on an illustrated card."""
+    start, end = (image_height * fraction for fraction in caption_band)
+    found_heading = False
+    captions = []
+    for corners, text, confidence in detections:
+        text = ' '.join(text.split())
+        if not text or confidence < .55:
+            continue
+        xs, ys = zip(*corners)
+        center = (min(ys) + max(ys)) / 2
+        if center < start and re.fullmatch(r'(?:' + LABEL + r'|플\s*레\s*이\s*버)\s*[:：]?', text, re.I):
+            found_heading = True
+        elif start <= center <= end and re.fullmatch(r'[가-힣][가-힣\s,·/\-]*[가-힣]', text):
+            if not FIELD.match(text) and not re.fullmatch(LABEL, text, re.I):
+                captions.append((min(xs), text))
+    if not found_heading:
+        return ''
+    return _clean_note_values(', '.join(text for _, text in sorted(captions)))
+
+
 def _clean_note_values(value):
     # Common rn/m confusions verified against the original flavor card.
     value = re.sub(r'\bplurn\b', 'Plum', value, flags=re.I)
@@ -86,10 +107,11 @@ def _clean_note_values(value):
 
 
 class CupNoteImages:
-    def __init__(self, recognize, logger, crop=None):
+    def __init__(self, recognize, logger, crop=None, caption_band=None):
         self.recognize = recognize
         self.logger = logger
         self.crop = tuple(crop or ())
+        self.caption_band = tuple(caption_band or ())
         default_root = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache')
         self.cache = Path(os.environ.get('COFFEE_CUP_NOTE_CACHE') or default_root / 'coffee-crawler') / CACHE_VERSION
         self.remaining = MAX_FRESH_OCR
@@ -109,7 +131,8 @@ class CupNoteImages:
                     if len(image) > MAX_BYTES:
                         return ''
 
-            digest = hashlib.sha256(repr(self.crop).encode())
+            layout = self.crop if not self.caption_band else (self.crop, self.caption_band)
+            digest = hashlib.sha256(repr(layout).encode())
             digest.update(image)
             key = self.cache / digest.hexdigest()
             try:
@@ -124,10 +147,12 @@ class CupNoteImages:
             with Image.open(BytesIO(payload)) as source:
                 if source.width * source.height > MAX_PIXELS:
                     return ''
+                height = source.height
                 if self.crop:
                     width, height = source.size
                     left, top, right, bottom = self.crop
                     region = (round(left * width), round(top * height), round(right * width), round(bottom * height))
+                    height = region[3] - region[1]
                     buffer = BytesIO()
                     source.crop(region).convert('RGB').save(buffer, format='PNG')
                     payload = buffer.getvalue()
@@ -135,7 +160,8 @@ class CupNoteImages:
             detections = self.recognize(payload)
             if detections is None:
                 return None
-            notes = extract_cup_notes(detections)
+            notes = (extract_cup_note_captions(detections, height, self.caption_band)
+                     if self.caption_band else extract_cup_notes(detections))
             self._save(key, notes)
             return notes
         except (OSError, ValueError, requests.RequestException) as exc:
