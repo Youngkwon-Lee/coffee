@@ -69,19 +69,31 @@ struct CatalogClient {
             let date = stamp.flatMap { try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse($0) }
                 ?? stamp.flatMap { try? Date.ISO8601FormatStyle().parse($0) }
             let listedWeight = fields["weight_g"]?.integer.flatMap { (1...20000).contains($0) ? $0 : nil }
+            let image = (fields["image"]?.text ?? fields["images"]?.firstText).flatMap(URL.init(string:)).flatMap {
+                $0.scheme == "https" && $0.host != nil ? $0 : nil
+            }
+            // Use one Korean spelling; fall back to the product name when the field is missing or not a place.
+            let origin = fields["origin"]?.text.flatMap(CoffeeVocabulary.origin(in:)) ?? CoffeeVocabulary.origin(in: title)
+            let process = fields["process"]?.text.flatMap(CoffeeVocabulary.process(in:)) ?? CoffeeVocabulary.process(in: title)
             return Bean(id: id, name: title, brand: brand, price: price,
                         weight: listedWeight ?? Bean.packageWeight(in: title),
-                        origin: fields["origin"]?.text, process: fields["process"]?.text,
-                        link: link, updated: date)
+                        origin: origin, process: process,
+                        link: link, updated: date, image: image,
+                        flavorNotes: fields["flavor_notes"]?.text, variety: fields["variety"]?.text)
         }
     }
 
     private struct Field: Decodable {
+        struct ArrayValue: Decodable { let values: [Field]? }
+
         let stringValue: String?
         let integerValue: String?
         let doubleValue: Double?
         let booleanValue: Bool?
         let timestampValue: String?
+        let arrayValue: ArrayValue?
+
+        var firstText: String? { arrayValue?.values?.lazy.compactMap(\.text).first }
 
         var text: String? {
             guard let value = stringValue?.trimmingCharacters(in: .whitespacesAndNewlines),

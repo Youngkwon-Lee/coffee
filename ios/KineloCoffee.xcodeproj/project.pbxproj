@@ -7,7 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		1069F7916F86EFA2D5EA5267 /* CoachView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 267724969CFCBC567B9A7D78 /* CoachView.swift */; };
 		2F416C116A883F016FE05036 /* Catalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29FA0BBF52CB5123C366AC9F /* Catalog.swift */; };
+		495315C202C13F44A54C199E /* LogViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = FED6FABC0475A8F79839EB90 /* LogViews.swift */; };
+		5973FE4CA65E6709B3B82572 /* CoffeeLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = B69FDE70F8DA5B1B985A11AE /* CoffeeLog.swift */; };
+		609ECA47A8CF3A96A44267A5 /* Recommender.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1AF6695A2FD8F7792CA2229 /* Recommender.swift */; };
 		B73E5D44905C60A65F79845E /* KineloCoffeeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51EBF99786AC7B1A62EA6D7B /* KineloCoffeeApp.swift */; };
 		B7E66EC3A43E79201262B661 /* CatalogFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50CC707EC7551D2D81861B59 /* CatalogFlowTests.swift */; };
 		C835567E650985F185291218 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = E1508EA8F2CD992E0ED13001 /* PrivacyInfo.xcprivacy */; };
@@ -28,6 +32,7 @@
 
 /* Begin PBXFileReference section */
 		20F361316CCC9E999999D599 /* KineloCoffeeUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = KineloCoffeeUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		267724969CFCBC567B9A7D78 /* CoachView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachView.swift; sourceTree = "<group>"; };
 		29FA0BBF52CB5123C366AC9F /* Catalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Catalog.swift; sourceTree = "<group>"; };
 		305EEAE04DAB6B444099CF79 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		37B848278E5595C6506FE029 /* Bean.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bean.swift; sourceTree = "<group>"; };
@@ -35,7 +40,10 @@
 		50CC707EC7551D2D81861B59 /* CatalogFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogFlowTests.swift; sourceTree = "<group>"; };
 		51EBF99786AC7B1A62EA6D7B /* KineloCoffeeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KineloCoffeeApp.swift; sourceTree = "<group>"; };
 		8FD7D6A0C5765FF6FC67EC16 /* CoffeeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoffeeStore.swift; sourceTree = "<group>"; };
+		B69FDE70F8DA5B1B985A11AE /* CoffeeLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoffeeLog.swift; sourceTree = "<group>"; };
+		C1AF6695A2FD8F7792CA2229 /* Recommender.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Recommender.swift; sourceTree = "<group>"; };
 		E1508EA8F2CD992E0ED13001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		FED6FABC0475A8F79839EB90 /* LogViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogViews.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -62,9 +70,13 @@
 				305EEAE04DAB6B444099CF79 /* Assets.xcassets */,
 				37B848278E5595C6506FE029 /* Bean.swift */,
 				29FA0BBF52CB5123C366AC9F /* Catalog.swift */,
+				267724969CFCBC567B9A7D78 /* CoachView.swift */,
+				B69FDE70F8DA5B1B985A11AE /* CoffeeLog.swift */,
 				8FD7D6A0C5765FF6FC67EC16 /* CoffeeStore.swift */,
 				51EBF99786AC7B1A62EA6D7B /* KineloCoffeeApp.swift */,
+				FED6FABC0475A8F79839EB90 /* LogViews.swift */,
 				E1508EA8F2CD992E0ED13001 /* PrivacyInfo.xcprivacy */,
+				C1AF6695A2FD8F7792CA2229 /* Recommender.swift */,
 			);
 			path = KineloCoffee;
 			sourceTree = "<group>";
@@ -184,8 +196,12 @@
 			files = (
 				DEEA675840AC66EC13C5B36D /* Bean.swift in Sources */,
 				2F416C116A883F016FE05036 /* Catalog.swift in Sources */,
+				1069F7916F86EFA2D5EA5267 /* CoachView.swift in Sources */,
+				5973FE4CA65E6709B3B82572 /* CoffeeLog.swift in Sources */,
 				F7989739CA4BDCD1D45D0D13 /* CoffeeStore.swift in Sources */,
 				B73E5D44905C60A65F79845E /* KineloCoffeeApp.swift in Sources */,
+				495315C202C13F44A54C199E /* LogViews.swift in Sources */,
+				609ECA47A8CF3A96A44267A5 /* Recommender.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
