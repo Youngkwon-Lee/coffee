@@ -188,13 +188,14 @@ cafes:
     active: true
     encoding: "utf-8"
     page_delay: 3
+    # 2026-12 스킨 교체로 목록이 ul.prd-list > li.prd-card 카드 구조가 됐다.
     selectors:
-      product_list_container: "ul.prdList.column3"
-      product_item: "li.item.xans-record-"
-      product_link: ".prdImg a"
-      product_title: ".name"
-      product_price: '.xans-product-listitem > li:has(.title:-soup-contains("판매가")) > span:first-of-type'
-      product_image: ".prdImg img"
+      product_list_container: "ul.prd-list"
+      product_item: ":scope > li.prd-card.xans-record-"
+      product_link: ".prd-thumb a.prd-link"
+      product_title: ".prd-name a"
+      product_price: '.prd-spec [data-title="product_price"] > span'
+      product_image: ".prd-thumb img.prd-img"
       pagination_container: ".xans-product-normalpaging"
       next_page: ".xans-product-normalpaging a:not(.this)"
 
@@ -498,7 +499,8 @@ cafes:
       product_price: ".price > span:has(b)"
       product_image: ".thumbnail img, .prdImg img"
       skip_product_marker: '.price > span:not([class*="displaynone"]):-soup-contains("SOLDOUT")'
-      product_number_pattern: '[?&]product_no=([0-9]+)(?:&|$)'
+      # 2026-12부터 목록 링크가 /product/<상품명>/<번호>/category/... 형식이다.
+      product_number_pattern: '(?:[?&]product_no=|^/product/[^/?]+/)([0-9]+)(?=[/&?]|$)'
       canonical_product_path: "/product/detail.html?product_no={}"
   coffeemontage:
     label: "커피몽타주"

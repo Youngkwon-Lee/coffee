@@ -229,10 +229,43 @@ class SelectorTests(unittest.TestCase):
             '</ul></li>',
             'html.parser',
         ).li
-        for cafe in ('defaultvalue', 'deepbluelake'):
-            with self.subTest(cafe=cafe):
-                crawler = HtmlCrawler(cafe, self.config['cafes'][cafe])
-                self.assertEqual(crawler._parse_product_item(card)['price_krw'], 14000)
+        crawler = HtmlCrawler('defaultvalue', self.config['cafes']['defaultvalue'])
+        self.assertEqual(crawler._parse_product_item(card)['price_krw'], 14000)
+
+    def test_deepbluelake_card_skin(self):
+        from coffee_crawler.crawlers.html_crawler import HtmlCrawler
+
+        card = BeautifulSoup(
+            '<li class="prd-card xans-record-"><div class="prd-thumb">'
+            '<a class="prd-link" href="/product/deep-블랜딩/612/category/24/display/1/">'
+            '<img class="prd-img" src="//dblcoffee.com/web/product/medium/a.jpg"></a></div>'
+            '<div class="prd-name"><a href="/product/deep-블랜딩/612/category/24/display/1/">'
+            '<span class="title displaynone">상품명 :</span><span>Deep 블랜딩</span></a></div>'
+            '<div class="xans-product-listitem prd-spec"><div class="xans-record-" data-title="product_price">'
+            '<strong class="title displaynone"><span>판매가</span> :</strong><span>17,000원</span>'
+            '</div></div></li>',
+            'html.parser',
+        ).li
+        product = HtmlCrawler('deepbluelake', self.config['cafes']['deepbluelake'])._parse_product_item(card)
+        self.assertEqual(product['price_krw'], 17000)
+        self.assertEqual(product['name'], 'Deep 블랜딩')
+
+    def test_coffeelibre_seo_product_links(self):
+        from coffee_crawler.crawlers.html_crawler import HtmlCrawler
+
+        crawler = HtmlCrawler('coffeelibre', self.config['cafes']['coffeelibre'])
+        for href in (
+            '/product/roasters-pick싱글오리진-르완다-부산제/1184/category/53/display/1/',
+            '/product/detail.html?product_no=1184&cate_no=53',
+        ):
+            with self.subTest(href=href):
+                card = BeautifulSoup(
+                    f'<li class="xans-record-"><div class="name"><a href="{href}">르완다 부산제</a></div>'
+                    '<div class="price"><span><b>17,000</b> 원</span></div></li>',
+                    'html.parser',
+                ).li
+                product = crawler._parse_product_item(card)
+                self.assertEqual(product['link'], 'https://coffeelibre.kr/product/detail.html?product_no=1184')
 
     def test_original_selector_regression_fails(self):
         self.cafe['selectors']['product_link'] = '.box > a'
