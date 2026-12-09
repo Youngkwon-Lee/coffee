@@ -26,7 +26,10 @@ final class CatalogFlowTests: XCTestCase {
         let save = app.buttons["보관함에 저장"]
         if save.exists { save.tap() }
         XCTAssertTrue(app.buttons["보관함에서 제거"].exists)
-        app.buttons["비교에 추가"].tap()
+        let compare = app.buttons["비교에 추가"]
+        // The product photo can push the actions below the fold.
+        for _ in 0..<3 where !compare.isHittable { app.swipeUp() }
+        compare.tap()
         XCTAssertTrue(app.buttons["비교에서 제거"].exists)
         capture("02-detail", app: app)
 
@@ -45,7 +48,7 @@ final class CatalogFlowTests: XCTestCase {
     func testCoachRecommendsAndLogsCoffee() {
         let app = XCUIApplication()
         app.launch()
-        app.tabBars.buttons["코치"].tap()
+        app.tabBars.buttons["홈"].tap()
 
         let decaf = app.buttons["디카페인"]
         XCTAssertTrue(decaf.waitForExistence(timeout: 10))

@@ -8,7 +8,7 @@ struct KineloCoffeeApp: App {
         WindowGroup {
             TabView {
                 CoachView()
-                    .tabItem { Label("코치", systemImage: "bubble.left.and.text.bubble.right") }
+                    .tabItem { Label("홈", systemImage: "house") }
                 ExploreView()
                     .tabItem { Label("탐색", systemImage: "magnifyingglass") }
                 LogListView()
