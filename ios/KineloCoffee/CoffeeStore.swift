@@ -10,12 +10,14 @@ final class CoffeeStore {
     private(set) var didFail = false
     private(set) var saved: [Bean] = []
     private(set) var compared: [Bean] = []
+    private(set) var logs: [CoffeeLog] = []
 
     static let compareLimit = 3
     private let defaults = UserDefaults.standard
     private let client = CatalogClient()
     private let cache: URL?
     private static let savedKey = "coffee.saved.v1"
+    private static let logsKey = "coffee.logs.v1"
 
     init() {
         cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
@@ -25,6 +27,9 @@ final class CoffeeStore {
         }
         if let data = defaults.data(forKey: Self.savedKey) {
             saved = (try? JSONDecoder().decode([Bean].self, from: data)) ?? []
+        }
+        if let data = defaults.data(forKey: Self.logsKey) {
+            logs = (try? JSONDecoder().decode([CoffeeLog].self, from: data)) ?? []
         }
     }
 
@@ -68,6 +73,34 @@ final class CoffeeStore {
     func toggleCompared(_ bean: Bean) {
         if isCompared(bean) { compared.removeAll { $0.id == bean.id } }
         else if compared.count < Self.compareLimit && isListed(bean) { compared.append(bean) }
+    }
+
+    /// 100g price at the cheapest quarter of the catalog; beans at or under it count as good value.
+    var valueLimit: Int? {
+        let prices = (catalog?.beans ?? []).compactMap(\.pricePer100Grams).sorted()
+        guard prices.count >= 8 else { return nil }
+        return prices[prices.count / 4]
+    }
+
+    func bean(id: String?) -> Bean? {
+        guard let id else { return nil }
+        return catalog?.beans.first { $0.id == id }
+    }
+
+    func addLog(_ log: CoffeeLog) {
+        logs.removeAll { $0.id == log.id }
+        logs.append(log)
+        logs.sort { $0.date > $1.date }
+        persistLogs()
+    }
+
+    func deleteLog(_ log: CoffeeLog) {
+        logs.removeAll { $0.id == log.id }
+        persistLogs()
+    }
+
+    private func persistLogs() {
+        if let data = try? JSONEncoder().encode(logs) { defaults.set(data, forKey: Self.logsKey) }
     }
 
     private func persistFavorites() {

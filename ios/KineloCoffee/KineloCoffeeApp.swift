@@ -7,8 +7,12 @@ struct KineloCoffeeApp: App {
     var body: some Scene {
         WindowGroup {
             TabView {
+                CoachView()
+                    .tabItem { Label("코치", systemImage: "bubble.left.and.text.bubble.right") }
                 ExploreView()
                     .tabItem { Label("탐색", systemImage: "magnifyingglass") }
+                LogListView()
+                    .tabItem { Label("기록", systemImage: "cup.and.saucer") }
                 CompareView()
                     .tabItem { Label("비교", systemImage: "chart.bar.xaxis") }
                     .badge(store.compared.count)
@@ -22,10 +26,34 @@ struct KineloCoffeeApp: App {
     }
 }
 
-private enum Palette {
+enum Palette {
     static let background = Color(red: 18/255, green: 15/255, blue: 13/255)
     static let surface = Color(red: 30/255, green: 25/255, blue: 22/255)
     static let gold = Color(red: 197/255, green: 168/255, blue: 128/255)
+    static let line = Color.white.opacity(0.08)
+    static let warning = Color(red: 0.97, green: 0.73, blue: 0.62)
+}
+
+/// Product photo from the roastery's shop, with a quiet placeholder while loading or when missing.
+struct BeanThumbnail: View {
+    let url: URL?
+    var size: CGFloat
+
+    var body: some View {
+        AsyncImage(url: url, transaction: Transaction(animation: .easeOut(duration: 0.2))) { phase in
+            if let image = phase.image {
+                image.resizable().scaledToFill()
+            } else {
+                Image(systemName: "cup.and.saucer")
+                    .font(.system(size: size * 0.32))
+                    .foregroundStyle(Palette.gold.opacity(0.55))
+            }
+        }
+        .frame(width: size, height: size)
+        .background(Palette.background)
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.2, style: .continuous))
+        .accessibilityHidden(true)
+    }
 }
 
 private enum BeanOrder: String, CaseIterable {
@@ -46,6 +74,7 @@ private struct ExploreView: View {
     @Environment(CoffeeStore.self) private var store
     @State private var search = ""
     @State private var brand: String?
+    @State private var category: BeanCategory?
     @State private var order = BeanOrder.brand
 
     private var allBeans: [Bean] { store.catalog?.beans ?? [] }
@@ -55,6 +84,7 @@ private struct ExploreView: View {
         let keyword = search.trimmingCharacters(in: .whitespacesAndNewlines)
         let filtered = allBeans.filter { bean in
             (brand == nil || bean.brand == brand)
+            && (category == nil || category!.matches(bean, valueLimit: store.valueLimit))
             && (keyword.isEmpty || [bean.name, bean.brand, bean.origin, bean.process]
                 .compactMap { $0 }.contains { $0.localizedStandardContains(keyword) })
         }
@@ -68,6 +98,11 @@ private struct ExploreView: View {
         NavigationStack {
             List {
                 if let catalog = store.catalog {
+                    Section {
+                        categoryChips
+                            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                            .listRowBackground(Color.clear)
+                    }
                     Section {
                         HStack {
                             Label("\(visibleBeans.count)개 원두", systemImage: "leaf")
@@ -134,9 +169,40 @@ private struct ExploreView: View {
             .refreshable { await store.refresh() }
         }
     }
+
+    private var categoryChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                chip("전체", symbol: "square.grid.2x2", selected: category == nil) { category = nil }
+                ForEach(BeanCategory.allCases) { item in
+                    chip(item.rawValue, symbol: item.symbol, selected: category == item) {
+                        category = category == item ? nil : item
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+        }
+    }
+
+    private func chip(_ title: String, symbol: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: symbol).imageScale(.small).accessibilityHidden(true)
+                Text(title)
+            }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(selected ? Palette.background : .primary)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 40)
+                .background(selected ? Palette.gold : Palette.surface, in: Capsule())
+                .overlay(Capsule().stroke(Palette.line))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
 }
 
-private struct BeanLink: View {
+struct BeanLink: View {
     let bean: Bean
     var archived = false
 
@@ -144,15 +210,18 @@ private struct BeanLink: View {
         NavigationLink {
             BeanDetail(bean: bean)
         } label: {
-            VStack(alignment: .leading, spacing: 5) {
-                Text(bean.brand)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Palette.gold)
-                Text(bean.name)
-                    .font(.body.weight(.semibold))
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 9) { values }
-                    VStack(alignment: .leading, spacing: 4) { values }
+            HStack(spacing: 12) {
+                BeanThumbnail(url: bean.image, size: 64)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(bean.brand)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Palette.gold)
+                    Text(bean.name)
+                        .font(.body.weight(.semibold))
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 9) { values }
+                        VStack(alignment: .leading, spacing: 4) { values }
+                    }
                 }
             }
             .padding(.vertical, 5)
@@ -176,8 +245,9 @@ private struct BeanLink: View {
     }
 }
 
-private struct BeanDetail: View {
+struct BeanDetail: View {
     @Environment(CoffeeStore.self) private var store
+    @State private var logging = false
     let bean: Bean
 
     private var current: Bean { store.catalog?.beans.first { $0.id == bean.id } ?? bean }
@@ -187,6 +257,22 @@ private struct BeanDetail: View {
 
     var body: some View {
         List {
+            if let image = current.image {
+                Section {
+                    AsyncImage(url: image) { phase in
+                        if let picture = phase.image {
+                            picture.resizable().scaledToFit()
+                        } else {
+                            ProgressView().frame(maxWidth: .infinity, minHeight: 240)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: 340)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .accessibilityLabel("\(current.name) 상품 사진")
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                }
+            }
             Section {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(current.brand)
@@ -206,7 +292,15 @@ private struct BeanDetail: View {
                 .padding(.vertical, 10)
                 if let origin = current.origin { LabeledContent("원산지", value: origin) }
                 if let process = current.process { LabeledContent("가공", value: process) }
+                if let variety = current.variety { LabeledContent("품종", value: variety) }
                 if let weight = current.weight { LabeledContent("표시 중량", value: "\(weight)g") }
+                if let notes = current.flavorNotes {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("향미 노트").font(.subheadline).foregroundStyle(.secondary)
+                        Text(notes)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
             } footer: {
                 if store.catalog != nil && !store.isListed(bean) {
                     Text("현재 수집 목록에서 확인되지 않습니다. 표시 가격은 마지막 확인 가격입니다.")
@@ -215,6 +309,11 @@ private struct BeanDetail: View {
             .listRowBackground(Palette.surface)
 
             Section {
+                Button {
+                    logging = true
+                } label: {
+                    Label("마신 커피로 기록", systemImage: "cup.and.saucer")
+                }
                 Button {
                     store.toggleSaved(current)
                 } label: {
@@ -240,6 +339,9 @@ private struct BeanDetail: View {
         .background(Palette.background)
         .navigationBarTitleDisplayMode(.inline)
         .navigationTitle("원두 상세")
+        .sheet(isPresented: $logging) {
+            LogEntryView(bean: current) { store.addLog($0) }
+        }
     }
 }
 
@@ -325,7 +427,7 @@ private struct SavedView: View {
                 NavigationStack {
                     List {
                         Section {
-                            Text("즐겨찾기는 이 기기에 저장됩니다.")
+                            Text("즐겨찾기와 마신 커피 기록은 이 기기에만 저장됩니다.")
                             Text("가격은 마지막 수집 시점 기준이며 최종 가격과 재고는 판매처에서 확인해 주세요.")
                         }
                         Section {
