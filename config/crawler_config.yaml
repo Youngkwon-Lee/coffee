@@ -116,7 +116,7 @@ cafes:
       product_list_flavor_notes_hashtags: true
       pagination_next: ".xans-product-normalpaging > a.btnNext"
       skip_product_marker: 'img[alt="품절"]'
-      product_number_pattern: '^/product/[^/]+/([0-9]+)/'
+      product_number_pattern: '(?:[?&]product_no=|^/product/[^/?]+/)([0-9]+)(?=[/&?]|$)'
       canonical_product_path: "/product/detail.html?product_no={}"
 
   tailorcoffee:
@@ -402,7 +402,7 @@ cafes:
       product_title: ".description .name a > span:last-child"
       product_price: '.spec li[rel="판매가"] > span:first-of-type'
       product_image: ".thumbnail img"
-      product_number_pattern: '^/product/[^/]+/([0-9]+)/'
+      product_number_pattern: '(?:[?&]product_no=|^/product/[^/?]+/)([0-9]+)(?=[/&?]|$)'
       canonical_product_path: "/product/detail.html?product_no={}"
       empty_list_text: "등록된 상품이 없습니다."
   werk:
@@ -418,7 +418,7 @@ cafes:
       product_title: ".description .name a > span:last-child"
       product_price: ".spec > li:first-child > span:first-of-type"
       product_image: ".thumbnail img"
-      product_number_pattern: '^/product/[^/]+/([0-9]+)/'
+      product_number_pattern: '(?:[?&]product_no=|^/product/[^/?]+/)([0-9]+)(?=[/&?]|$)'
       canonical_product_path: "/product/detail.html?product_no={}"
       empty_list_text: "등록된 상품이 없습니다."
   tide:
@@ -434,7 +434,7 @@ cafes:
       product_title: ".description .name a > span:last-child"
       product_price: ".description .price:not(.sale)"
       product_image: ".thumbnail img"
-      product_number_pattern: '^/product/[^/]+/([0-9]+)/'
+      product_number_pattern: '(?:[?&]product_no=|^/product/[^/?]+/)([0-9]+)(?=[/&?]|$)'
       canonical_product_path: "/product/detail.html?product_no={}"
       empty_list_text: "등록된 상품이 없습니다."
   waveon:
@@ -451,7 +451,7 @@ cafes:
       product_title: ".name a"
       product_price: '.xans-product-listitem > li:has(.title:-soup-contains("판매가")) > span:first-of-type'
       product_image: ".thumbnail img, .prdImg img"
-      product_number_pattern: '[?&]product_no=([0-9]+)(?:&|$)'
+      product_number_pattern: '(?:[?&]product_no=|^/product/[^/?]+/)([0-9]+)(?=[/&?]|$)'
       canonical_product_path: "/product/detail.html?product_no={}"
   suan:
     label: "수안커피컴퍼니"
@@ -537,7 +537,7 @@ cafes:
       product_image: ".thumbnail img, .prdImg img"
       skip_product_marker: 'img[alt="품절"]'
       pagination_next: '.xans-product-normalpaging > a[href]:-soup-contains("다음 페이지")'
-      product_number_pattern: '^/product/[^/]+/([0-9]+)/'
+      product_number_pattern: '(?:[?&]product_no=|^/product/[^/?]+/)([0-9]+)(?=[/&?]|$)'
       canonical_product_path: "/product/detail.html?product_no={}"
   coffeemyungga:
     label: "커피명가"
@@ -552,7 +552,7 @@ cafes:
       product_title: ".description .name a > span:last-child"
       product_price: '.xans-product-listitem > li:has(.title:-soup-contains("판매가")) > span:first-of-type'
       product_image: ".thumbnail img, .prdImg img"
-      product_number_pattern: '^/product/[^/]+/([0-9]+)/'
+      product_number_pattern: '(?:[?&]product_no=|^/product/[^/?]+/)([0-9]+)(?=[/&?]|$)'
       canonical_product_path: "/product/detail.html?product_no={}"
   jejucr:
     label: "제주커피로스테리아"
@@ -588,7 +588,7 @@ cafes:
       product_image: 'img[id^="eListPrdImage"]'
       skip_product_marker: 'img[alt="품절"]'
       pagination_next: '.xans-product-normalpaging > a[href]:has(img[alt="다음 페이지"])'
-      product_number_pattern: '^/product/[^/]+/([0-9]+)/'
+      product_number_pattern: '(?:[?&]product_no=|^/product/[^/?]+/)([0-9]+)(?=[/&?]|$)'
       canonical_product_path: "/product/detail.html?product_no={}"
   coffee304:
     label: "304커피로스터스"
@@ -610,7 +610,7 @@ cafes:
       # The Flavor cell is in the left half of the official spec table.
       product_cup_note_crop: [0.10, 0.42, 0.505, 0.67]
       skip_product_marker: 'img[alt="품절"]'
-      product_number_pattern: '^/product/[^/]+/([0-9]+)/'
+      product_number_pattern: '(?:[?&]product_no=|^/product/[^/?]+/)([0-9]+)(?=[/&?]|$)'
       canonical_product_path: "/product/detail.html?product_no={}"
   covice:
     label: "전주커피공장"
@@ -661,7 +661,7 @@ cafes:
       product_cup_note_tesseract_mode: korean_captions
       skip_product_marker: 'img[alt="품절"]'
       pagination_next: '.xans-product-normalpaging > a[href]:-soup-contains("다음 페이지")'
-      product_number_pattern: '^/product/[^/]+/([0-9]+)/'
+      product_number_pattern: '(?:[?&]product_no=|^/product/[^/?]+/)([0-9]+)(?=[/&?]|$)'
       canonical_product_path: "/product/detail.html?product_no={}"
   coffeebunker:
     label: "커피벙커"
@@ -677,7 +677,7 @@ cafes:
       product_price: '.xans-product-listitem > li:has(.title:-soup-contains("판매가")) > span:first-of-type'
       product_image: 'img[id^="eListPrdImage"]'
       skip_product_marker: 'img[alt="품절"]'
-      product_number_pattern: '^/product/[^/]+/([0-9]+)/'
+      product_number_pattern: '(?:[?&]product_no=|^/product/[^/?]+/)([0-9]+)(?=[/&?]|$)'
       canonical_product_path: "/product/detail.html?product_no={}"
   latincoffee:
     label: "라틴커피"
@@ -708,7 +708,7 @@ cafes:
       product_price: '.xans-product-listitem > li:has(.title:-soup-contains("판매가")) > span:first-of-type'
       product_image: 'img[id^="eListPrdImage"]'
       skip_product_marker: 'img[alt="품절"]'
-      product_number_pattern: '[?&]product_no=([0-9]+)(?:&|$)'
+      product_number_pattern: '(?:[?&]product_no=|^/product/[^/?]+/)([0-9]+)(?=[/&?]|$)'
       canonical_product_path: "/product/detail.html?product_no={}"
   barbaracoco:
     label: "바바라코코"
@@ -765,7 +765,7 @@ cafes:
       product_price: '.xans-product-listitem > li:has(.title:-soup-contains("판매가")) > span:first-of-type'
       product_image: 'img[id^="eListPrdImage"]'
       skip_product_marker: 'img[alt="품절"]'
-      product_number_pattern: '[?&]product_no=([0-9]+)(?:&|$)'
+      product_number_pattern: '(?:[?&]product_no=|^/product/[^/?]+/)([0-9]+)(?=[/&?]|$)'
       canonical_product_path: "/product/detail.html?product_no={}"
   gachicoffee:
     label: "가치커피"
@@ -799,7 +799,7 @@ cafes:
       product_image: ".prdline img"
       skip_product_marker: 'img[alt="품절"]'
       pagination_next: '.xans-product-normalpaging > p > a[href]:has(img[alt="다음 페이지"])'
-      product_number_pattern: '[?&]product_no=([0-9]+)(?:&|$)'
+      product_number_pattern: '(?:[?&]product_no=|^/product/[^/?]+/)([0-9]+)(?=[/&?]|$)'
       canonical_product_path: "/product/detail.html?product_no={}"
   ulurucoffee:
     label: "울루루커피"
@@ -814,7 +814,7 @@ cafes:
       product_price: '.xans-product-listitem > li:has(.title:-soup-contains("판매가")) > span:first-of-type'
       product_image: 'img[id^="eListPrdImage"]'
       skip_product_marker: 'img[alt="품절"], .name .br_text:-soup-contains("부터 주문가능")'
-      product_number_pattern: '^/product/[^/]+/([0-9]+)/'
+      product_number_pattern: '(?:[?&]product_no=|^/product/[^/?]+/)([0-9]+)(?=[/&?]|$)'
       canonical_product_path: "/product/detail.html?product_no={}"
   lazimcoffee:
     label: "라짐커피"
@@ -832,7 +832,7 @@ cafes:
       product_image: 'img[id^="eListPrdImage"]'
       skip_product_marker: 'img[alt="품절"]'
       pagination_next: '.xans-product-normalpaging > a[href]:-soup-contains("다음 페이지")'
-      product_number_pattern: '^/product/[^/]+/([0-9]+)/'
+      product_number_pattern: '(?:[?&]product_no=|^/product/[^/?]+/)([0-9]+)(?=[/&?]|$)'
       canonical_product_path: "/product/detail.html?product_no={}"
   thesamchon:
     label: "더삼촌 커피팩토리"
@@ -850,7 +850,7 @@ cafes:
       product_image: 'img[id^="eListPrdImage"]'
       skip_product_marker: 'img[alt="품절"], .name a:-soup-contains("4주 무작위", "정기배송", "정기구독")'
       pagination_next: '.xans-product-normalpaging > a[href]:-soup-contains("다음 페이지")'
-      product_number_pattern: '^/product/[^/]+/([0-9]+)/'
+      product_number_pattern: '(?:[?&]product_no=|^/product/[^/?]+/)([0-9]+)(?=[/&?]|$)'
       canonical_product_path: "/product/detail.html?product_no={}"
 filters:
   # 키 이름은 반드시 `exclude_keywords`. base_crawler가 읽는 이름이다.
