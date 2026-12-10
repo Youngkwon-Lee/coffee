@@ -267,6 +267,28 @@ class SelectorTests(unittest.TestCase):
                 product = crawler._parse_product_item(card)
                 self.assertEqual(product['link'], 'https://coffeelibre.kr/product/detail.html?product_no=1184')
 
+    def test_cafe24_cafes_accept_both_product_link_forms(self):
+        # cafe24 shops switch between SEO paths and ?product_no= links without notice.
+        # Every cafe that canonicalizes to detail.html must read the number from both.
+        import re
+
+        cafe24 = {
+            cafe_id: cafe for cafe_id, cafe in self.config['cafes'].items()
+            if cafe.get('selectors', {}).get('canonical_product_path') == '/product/detail.html?product_no={}'
+        }
+        self.assertGreaterEqual(len(cafe24), 18)
+        for cafe_id, cafe in cafe24.items():
+            pattern = cafe['selectors']['product_number_pattern']
+            for reference in (
+                '/product/에티오피아-구지/1184/category/53/display/1/?',
+                '/product/detail.html?product_no=1184&cate_no=53',
+                '/product/detail.html?cate_no=53&product_no=1184',
+            ):
+                with self.subTest(cafe=cafe_id, reference=reference):
+                    match = re.search(pattern, reference)
+                    self.assertIsNotNone(match)
+                    self.assertEqual(match.group(1), '1184')
+
     def test_original_selector_regression_fails(self):
         self.cafe['selectors']['product_link'] = '.box > a'
         result = check_selectors(self.html, self.cafe)
