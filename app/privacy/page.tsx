@@ -19,6 +19,9 @@ const POLICY = {
   contactEmail: "hello@kinelo.co.kr",
   noticeDate: "2026-11-30",
   effectiveDate: "2026-11-30",
+  // iOS 앱 안내(9항)를 더한 개정. 고지 의무(10항)에 따라 시행 7일 전에 공고한다.
+  revisionNoticeDate: "2026-12-10",
+  revisionEffectiveDate: "2026-12-17",
 };
 
 const collected = [
@@ -118,6 +121,13 @@ export default function PrivacyPage() {
           생각하며, 「개인정보 보호법」 등 관련 법령을 지킵니다. 이 방침은 서비스가 어떤
           정보를 어떤 목적으로 수집·이용하고, 누구에게 처리를 맡기며, 어떻게 파기하는지
           알려 드립니다.
+        </p>
+        <p className="mt-3 text-sm leading-7 text-coffee-latte">
+          iOS 앱은 웹 서비스보다 처리하는 정보가 훨씬 적습니다. 앱에 해당하는 내용은{" "}
+          <a href="#ios" className="text-coffee-gold underline underline-offset-2">
+            9항
+          </a>
+          에 따로 정리했습니다.
         </p>
         <p className="mt-2 text-xs text-coffee-latte">
           시행일 {POLICY.effectiveDate}
@@ -301,7 +311,32 @@ export default function PrivacyPage() {
         </p>
       </Section>
 
-      <Section id="notice" title="9. 고지의 의무">
+      <Section id="ios" title="9. iOS 앱에서 처리하는 정보">
+        <p>
+          {POLICY.serviceName} iOS 앱은 로그인, 사진 업로드, 광고, 이용 분석 기능이 없습니다.
+          이름·이메일 같은 개인정보를 받지 않고, 기기 식별자나 광고 식별자를 만들거나 보내지
+          않습니다. 1~3항과 4항의 OpenAI·Telegram·이미지 처리 서버는 웹 서비스에만 해당합니다.
+        </p>
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li>
+            찜한 원두, 비교 목록, 컵 기록, 코치 대화는 이용자의 기기 안에만 저장되고 서버로
+            보내지 않습니다. 코치의 취향 분석과 추천도 기기 안에서 처리합니다. 앱을 삭제하면
+            함께 지워집니다.
+          </li>
+          <li>
+            원두 목록은 Google Firebase(Firestore)에서 공개된 상품 정보를 읽어 옵니다. 이때
+            이용자에 관한 정보는 보내지 않습니다.
+          </li>
+          <li>
+            원두 사진은 각 로스터리의 웹사이트나 이미지 전송 서버(CDN)에서 직접 불러옵니다.
+            &lsquo;판매처 열기&rsquo;를 누르면 해당 로스터리 사이트가 열립니다. 이 과정에서 해당 서버가
+            일반적인 접속 기록(IP 주소 등)을 남길 수 있으며, 그 처리는 각 사업자의 방침을
+            따릅니다.
+          </li>
+        </ul>
+      </Section>
+
+      <Section id="notice" title="10. 고지의 의무">
         <p>
           이 방침의 내용이 추가·삭제·수정되면 시행 7일 전부터 서비스 안에서 알립니다.
           다만 이용자 권리에 중요한 변경은 30일 전에 알립니다.
@@ -309,6 +344,10 @@ export default function PrivacyPage() {
         <ul className="list-none space-y-1.5">
           <li>공고일: {POLICY.noticeDate}</li>
           <li>시행일: {POLICY.effectiveDate}</li>
+          <li>
+            개정 공고일: {POLICY.revisionNoticeDate} · 개정 시행일:{" "}
+            {POLICY.revisionEffectiveDate} (9항 iOS 앱 안내 추가)
+          </li>
         </ul>
       </Section>
 
