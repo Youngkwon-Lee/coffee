@@ -1,12 +1,10 @@
 name: Coffee Crawler Auto Update
 
 on:
-  # 매일 실행 (오전 6시 KST = 21:00 UTC)
-  # 재입고/가격 알림 상품을 위해 주 1회 -> 매일로 상향 (docs/MONETIZATION.md)
-  schedule:
-    - cron: '0 21 * * *'
-
-  # 수동 실행 가능
+  # 매일 06:00 KST 실행은 홈 데스크톱 systemd 타이머(coffee-crawl.timer)가
+  # workflow_dispatch로 건다. GitHub schedule은 2~12시간씩 늦게 떠서 타이머의
+  # '최근 12시간 내 실행 있음' 규칙에 걸려 06:00 실행을 밀어냈다(2026-12-11).
+  # runner도 같은 홈 데스크톱이라 schedule은 백업이 되지 못해 제거했다.
   workflow_dispatch:
     inputs:
       test_mode:
