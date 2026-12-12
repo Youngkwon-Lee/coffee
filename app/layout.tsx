@@ -7,7 +7,7 @@ import CoffeeWebAnalytics from "@/components/CoffeeWebAnalytics";
 import CoffeeHeaderActions from "./components/CoffeeHeaderActions";
 import KineloCoffeeBrand from "@/components/KineloCoffeeBrand";
 
-const SITE_URL = "https://coffee-omega-lovat.vercel.app";
+const SITE_URL = "https://coffee.kinelo.co.kr";
 
 /**
  * 검색엔진 소유확인. 네이버·구글에서 받은 content 값을 환경변수로 넣는다.

@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-const SITE_URL = "https://coffee-omega-lovat.vercel.app";
+const SITE_URL = "https://coffee.kinelo.co.kr";
 const PROJECT_ID = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "coffee-37b81";
 
 /**
