@@ -24,7 +24,7 @@ const GOOGLE_VERIFICATION =
   "BfYTHvX8gNLl08V9r2_TGaV1q5duLmhgOUiGvdMyf6U";
 const NAVER_VERIFICATION =
   process.env.NEXT_PUBLIC_NAVER_SITE_VERIFICATION ||
-  "abb659ee06f7ae988532cfc5db0bbef06e579dca";
+  "3cd3c476c4f0a02d21479c7cfe6498b834171876";
 
 /**
  * Google AdSense 게시자 ID. 사이트 소유확인용 meta 태그와 Auto Ads 스크립트가
