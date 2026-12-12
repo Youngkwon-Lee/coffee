@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronLeft, Coffee, MapPin, Radar, ShieldCheck } from "lucide-react";
 
-const SITE_URL = "https://coffee-omega-lovat.vercel.app";
+const SITE_URL = "https://coffee.kinelo.co.kr";
 const SLUG = "/guides/geisha-bean";
 const HEADLINE = "게이샤 원두 가격, 어디서 시작할까 — 국내 로스터리 6곳 13종";
 const SEO_TITLE = `${HEADLINE} (2026년 11월)`;

@@ -35,7 +35,7 @@ test('Kinelo source palette and readable light-theme pairs',()=>{
 test('Brand and semantic shell preserve the canonical URL and analytics',()=>{
   const layout=read('app/layout.tsx');
   assert.ok(layout.includes('KineloCoffeeBrand'));
-  assert.ok(layout.includes('coffee-omega-lovat.vercel.app'));
+  assert.ok(layout.includes('https://coffee.kinelo.co.kr'));
   assert.ok(layout.includes('<CoffeeWebAnalytics />'));
   assert.ok(layout.includes('href="#coffee-content"'));
   assert.ok(!layout.includes('<h1'));

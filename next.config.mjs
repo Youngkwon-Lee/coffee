@@ -85,6 +85,19 @@ const nextConfig = {
     optimizePackageImports: ['framer-motion', 'firebase'],
   },
 
+  // 옛 Vercel 주소로 들어온 페이지 요청을 정식 도메인으로 영구 이동한다.
+  // /api/는 웹훅·크롤러 호출이 리디렉션을 따라가지 않을 수 있어 제외한다.
+  async redirects() {
+    return [
+      {
+        source: '/:path((?!api/).*)',
+        has: [{ type: 'host', value: 'coffee-omega-lovat.vercel.app' }],
+        destination: 'https://coffee.kinelo.co.kr/:path',
+        permanent: true,
+      },
+    ];
+  },
+
   // 웹팩 최적화
   webpack: (config, { dev }) => {
     if (dev) {
