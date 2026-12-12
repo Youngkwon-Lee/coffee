@@ -1,8 +1,15 @@
 import SwiftUI
+import UserNotifications
 
 @main
 struct KineloCoffeeApp: App {
     @State private var store = CoffeeStore()
+    @Environment(\.scenePhase) private var scenePhase
+    private let presenter = NotificationPresenter()
+
+    init() {
+        UNUserNotificationCenter.current().delegate = presenter
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -22,6 +29,13 @@ struct KineloCoffeeApp: App {
             .environment(store)
             .preferredColorScheme(.dark)
             .task { await store.refresh() }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { BeanAlerts.scheduleRefresh() }
+        }
+        .backgroundTask(.appRefresh(BeanAlerts.refreshTaskID)) {
+            await BeanAlerts.scheduleRefresh()
+            await store.refresh()
         }
     }
 }
@@ -396,10 +410,39 @@ private struct CompareView: View {
 private struct SavedView: View {
     @Environment(CoffeeStore.self) private var store
     @State private var showInfo = false
+    @State private var showDenied = false
+    @AppStorage(BeanAlerts.enabledKey) private var alertsOn = false
+
+    private var alertsToggle: Binding<Bool> {
+        Binding(get: { alertsOn }, set: { wanted in
+            guard wanted else { alertsOn = false; return }
+            Task {
+                let allowed = await BeanAlerts.requestPermission()
+                alertsOn = allowed
+                showDenied = !allowed
+                BeanAlerts.scheduleRefresh()
+            }
+        })
+    }
 
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    Toggle(isOn: alertsToggle) {
+                        Label("관심 원두 알림", systemImage: "bell.badge")
+                    }
+                    .tint(Palette.gold)
+                    if alertsOn, let first = store.saved.first {
+                        Button {
+                            Task { await BeanAlerts.sendSample(for: first) }
+                        } label: {
+                            Label("알림 예시 보내기", systemImage: "paperplane")
+                        }
+                    }
+                } footer: {
+                    Text("보관한 원두의 가격이 내려가거나 다시 판매되면 이 iPhone에 알려 드려요. 로스터리 정보는 하루 한 번 수집하고, 확인 시각은 iOS가 정해서 알림이 늦을 수 있어요.")
+                }
                 if store.saved.isEmpty {
                     ContentUnavailableView("보관한 원두가 없어요", systemImage: "bookmark",
                                            description: Text("원두 상세에서 마음에 드는 원두를 저장해 보세요."))
@@ -423,12 +466,21 @@ private struct SavedView: View {
                     }
                 }
             }
+            .alert("알림이 꺼져 있어요", isPresented: $showDenied) {
+                Button("설정 열기") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                }
+                Button("닫기", role: .cancel) {}
+            } message: {
+                Text("설정 > Kinelo Coffee > 알림에서 허용하면 보관한 원두 소식을 받을 수 있어요.")
+            }
             .sheet(isPresented: $showInfo) {
                 NavigationStack {
                     List {
                         Section {
                             Text("즐겨찾기와 마신 커피 기록은 이 기기에만 저장됩니다.")
                             Text("가격은 마지막 수집 시점 기준이며 최종 가격과 재고는 판매처에서 확인해 주세요.")
+                            Text("관심 원두 알림은 서버 없이 이 iPhone에서 공개 원두 목록을 확인해 보냅니다.")
                         }
                         Section {
                             Link("개인정보처리방침", destination: URL(string: "https://coffee-omega-lovat.vercel.app/privacy")!)

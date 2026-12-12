@@ -37,18 +37,21 @@ final class CoffeeStore {
         guard !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
+        let previouslyListed = catalog.map { Set($0.beans.map(\.id)) }
         do {
             let response = try await client.load()
             catalog = response
             isOffline = false
             didFail = false
             let current = Dictionary(uniqueKeysWithValues: response.beans.map { ($0.id, $0) })
+            let changes = BeanAlerts.changes(saved: saved, current: current, previouslyListed: previouslyListed)
             saved = saved.map { current[$0.id] ?? $0 }
             compared = compared.compactMap { current[$0.id] }
             persistFavorites()
             if let cache, let data = try? JSONEncoder().encode(response) {
                 try? data.write(to: cache, options: .atomic)
             }
+            await BeanAlerts.notify(changes)
         } catch {
             guard !Task.isCancelled else { return }
             isOffline = catalog != nil

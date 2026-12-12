@@ -12,6 +12,7 @@
 		495315C202C13F44A54C199E /* LogViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = FED6FABC0475A8F79839EB90 /* LogViews.swift */; };
 		5973FE4CA65E6709B3B82572 /* CoffeeLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = B69FDE70F8DA5B1B985A11AE /* CoffeeLog.swift */; };
 		609ECA47A8CF3A96A44267A5 /* Recommender.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1AF6695A2FD8F7792CA2229 /* Recommender.swift */; };
+		86666B9B3CD224A846E95F59 /* BeanAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED462969315AB9B11D7BFE67 /* BeanAlerts.swift */; };
 		B73E5D44905C60A65F79845E /* KineloCoffeeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51EBF99786AC7B1A62EA6D7B /* KineloCoffeeApp.swift */; };
 		B7E66EC3A43E79201262B661 /* CatalogFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50CC707EC7551D2D81861B59 /* CatalogFlowTests.swift */; };
 		C835567E650985F185291218 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = E1508EA8F2CD992E0ED13001 /* PrivacyInfo.xcprivacy */; };
@@ -41,8 +42,10 @@
 		51EBF99786AC7B1A62EA6D7B /* KineloCoffeeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KineloCoffeeApp.swift; sourceTree = "<group>"; };
 		8FD7D6A0C5765FF6FC67EC16 /* CoffeeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoffeeStore.swift; sourceTree = "<group>"; };
 		B69FDE70F8DA5B1B985A11AE /* CoffeeLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoffeeLog.swift; sourceTree = "<group>"; };
+		BDF2483D3B632FD432B85C49 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		C1AF6695A2FD8F7792CA2229 /* Recommender.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Recommender.swift; sourceTree = "<group>"; };
 		E1508EA8F2CD992E0ED13001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		ED462969315AB9B11D7BFE67 /* BeanAlerts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeanAlerts.swift; sourceTree = "<group>"; };
 		FED6FABC0475A8F79839EB90 /* LogViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogViews.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -69,10 +72,12 @@
 			children = (
 				305EEAE04DAB6B444099CF79 /* Assets.xcassets */,
 				37B848278E5595C6506FE029 /* Bean.swift */,
+				ED462969315AB9B11D7BFE67 /* BeanAlerts.swift */,
 				29FA0BBF52CB5123C366AC9F /* Catalog.swift */,
 				267724969CFCBC567B9A7D78 /* CoachView.swift */,
 				B69FDE70F8DA5B1B985A11AE /* CoffeeLog.swift */,
 				8FD7D6A0C5765FF6FC67EC16 /* CoffeeStore.swift */,
+				BDF2483D3B632FD432B85C49 /* Info.plist */,
 				51EBF99786AC7B1A62EA6D7B /* KineloCoffeeApp.swift */,
 				FED6FABC0475A8F79839EB90 /* LogViews.swift */,
 				E1508EA8F2CD992E0ED13001 /* PrivacyInfo.xcprivacy */,
@@ -195,6 +200,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				DEEA675840AC66EC13C5B36D /* Bean.swift in Sources */,
+				86666B9B3CD224A846E95F59 /* BeanAlerts.swift in Sources */,
 				2F416C116A883F016FE05036 /* Catalog.swift in Sources */,
 				1069F7916F86EFA2D5EA5267 /* CoachView.swift in Sources */,
 				5973FE4CA65E6709B3B82572 /* CoffeeLog.swift in Sources */,
@@ -223,6 +229,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = KineloCoffee/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Kinelo Coffee";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -243,6 +250,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = KineloCoffee/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Kinelo Coffee";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -291,7 +299,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = ZJZ9ZD3PCU;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -352,7 +360,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = ZJZ9ZD3PCU;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
