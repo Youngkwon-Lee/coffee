@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import WidgetKit
 
 @MainActor
 @Observable
@@ -48,6 +49,7 @@ final class CoffeeStore {
             saved = saved.map { current[$0.id] ?? $0 }
             compared = compared.compactMap { current[$0.id] }
             persistFavorites()
+            updateWidget()
             if let cache, let data = try? JSONEncoder().encode(response) {
                 try? data.write(to: cache, options: .atomic)
             }
@@ -71,6 +73,7 @@ final class CoffeeStore {
         if isSaved(bean) { saved.removeAll { $0.id == bean.id } }
         else { saved.insert(bean, at: 0) }
         persistFavorites()
+        updateWidget()
     }
 
     func toggleCompared(_ bean: Bean) {
@@ -100,6 +103,25 @@ final class CoffeeStore {
     func deleteLog(_ log: CoffeeLog) {
         logs.removeAll { $0.id == log.id }
         persistLogs()
+    }
+
+    /// Writes saved beans for the home screen widget and asks WidgetKit to redraw it.
+    func updateWidget() {
+        let listed = catalog.map { Set($0.beans.map(\.id)) }
+        let items = saved.prefix(3).map {
+            WidgetSnapshot.Item(id: $0.id, brand: $0.brand, name: Self.widgetName($0), price: $0.price,
+                                pricePer100Grams: $0.pricePer100Grams, isListed: listed?.contains($0.id) ?? true)
+        }
+        WidgetSnapshot(items: items, savedCount: saved.count, checkedAt: catalog?.checkedAt).save()
+        WidgetCenter.shared.reloadTimelines(ofKind: WidgetSnapshot.widgetKind)
+    }
+
+    /// Drops a leading "[로스터리 …]" tag, since the widget already shows the brand.
+    private static func widgetName(_ bean: Bean) -> String {
+        guard bean.name.hasPrefix("["), let close = bean.name.firstIndex(of: "]"),
+              bean.name[..<close].contains(bean.brand) else { return bean.name }
+        let rest = bean.name[bean.name.index(after: close)...].trimmingCharacters(in: .whitespaces)
+        return rest.isEmpty ? bean.name : rest
     }
 
     private func persistLogs() {

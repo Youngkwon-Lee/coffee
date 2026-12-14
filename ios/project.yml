@@ -7,7 +7,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "1.0.0"
-    CURRENT_PROJECT_VERSION: "3"
+    CURRENT_PROJECT_VERSION: "4"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     DEVELOPMENT_TEAM: ZJZ9ZD3PCU
     CODE_SIGN_STYLE: Automatic
@@ -15,10 +15,15 @@ targets:
   KineloCoffee:
     type: application
     platform: iOS
-    sources: [KineloCoffee]
+    sources:
+      - path: KineloCoffee
+        excludes: [KineloCoffee.entitlements]
+    dependencies:
+      - target: KineloCoffeeWidget
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: kr.co.kinelo.coffee
+        CODE_SIGN_ENTITLEMENTS: KineloCoffee/KineloCoffee.entitlements
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: KineloCoffee/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Kinelo Coffee
@@ -27,6 +32,22 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         TARGETED_DEVICE_FAMILY: "1"
+  KineloCoffeeWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: KineloCoffeeWidget
+        excludes: [KineloCoffeeWidget.entitlements, Info.plist]
+      - path: KineloCoffee/WidgetSnapshot.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: kr.co.kinelo.coffee.widget
+        INFOPLIST_FILE: KineloCoffeeWidget/Info.plist
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Kinelo Coffee
+        CODE_SIGN_ENTITLEMENTS: KineloCoffeeWidget/KineloCoffeeWidget.entitlements
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
   KineloCoffeeUITests:
     type: bundle.ui-testing
     platform: iOS
