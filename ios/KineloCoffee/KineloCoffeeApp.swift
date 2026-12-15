@@ -1,9 +1,12 @@
 import SwiftUI
 import UserNotifications
 
+enum AppTab: Hashable { case home, explore, logs, compare, saved }
+
 @main
 struct KineloCoffeeApp: App {
     @State private var store = CoffeeStore()
+    @State private var tab = AppTab.home
     @Environment(\.scenePhase) private var scenePhase
     private let presenter = NotificationPresenter()
 
@@ -13,22 +16,33 @@ struct KineloCoffeeApp: App {
 
     var body: some Scene {
         WindowGroup {
-            TabView {
+            TabView(selection: $tab) {
                 CoachView()
                     .tabItem { Label("홈", systemImage: "house") }
+                    .tag(AppTab.home)
                 ExploreView()
                     .tabItem { Label("탐색", systemImage: "magnifyingglass") }
+                    .tag(AppTab.explore)
                 LogListView()
                     .tabItem { Label("기록", systemImage: "cup.and.saucer") }
+                    .tag(AppTab.logs)
                 CompareView()
                     .tabItem { Label("비교", systemImage: "chart.bar.xaxis") }
                     .badge(store.compared.count)
+                    .tag(AppTab.compare)
                 SavedView()
                     .tabItem { Label("보관함", systemImage: "bookmark") }
+                    .tag(AppTab.saved)
             }
             .environment(store)
             .preferredColorScheme(.dark)
-            .task { await store.refresh() }
+            .onOpenURL { url in
+                if url.scheme == WidgetSnapshot.savedURL.scheme, url.host == "saved" { tab = .saved }
+            }
+            .task {
+                store.updateWidget()
+                await store.refresh()
+            }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { BeanAlerts.scheduleRefresh() }

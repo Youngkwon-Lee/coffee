@@ -6,6 +6,17 @@
 	<array>
 		<string>kr.co.kinelo.coffee.refresh</string>
 	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>kr.co.kinelo.coffee</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>kinelocoffee</string>
+			</array>
+		</dict>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>
