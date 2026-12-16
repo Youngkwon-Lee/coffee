@@ -156,6 +156,7 @@ class Bean:
             'brand': self.brand,
             'price': self.price,
             'price_krw': self.price_krw,
+            'weight_g': self.weight_g,
             'origin': self.origin,
             'roast': self.roast,
             'flavor': self.flavor,

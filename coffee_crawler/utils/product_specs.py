@@ -1,0 +1,137 @@
+"""Extract only product-scoped, explicitly identified fields."""
+import re
+from decimal import Decimal
+
+
+def grams(text):
+    match = re.fullmatch(r'(\d{1,5}(?:\.\d{1,3})?)\s*(kg|g|그램|킬로그램)', text.strip(), re.I)
+    if match:
+        value = Decimal(match[1]) * (1000 if match[2].lower() in ('kg', '킬로그램') else 1)
+        if 0 < value <= 20000 and value == int(value):
+            return int(value)
+
+
+def product_specs(soup, shop):
+    if shop not in ('coffee304', 'gachicoffee', 'thesamchon', 'wondoohouse', 'samtreecoffee'):
+        return additional_specs(soup, shop)
+    fields = {}
+    weights = set()
+    if shop == 'gachicoffee':
+        for row in soup.select('.goods_form .goods_summary p'):
+            label, sep, value = re.sub(r'\s+', ' ', row.get_text(' ', strip=True)).replace('：', ':').partition(':')
+            key = {'품종': 'variety', '가공방식': 'process', '가공': 'process',
+                   '노트': 'flavor_notes', '컵노트': 'flavor_notes'}.get(label.strip().replace(' ', ''))
+            if key and sep and 0 < len(value.strip()) <= 160:
+                fields[key] = value.strip()
+        for row in soup.select('.prod-detail-section--product .prod-detail-section__item'):
+            text = row.get_text(' ', strip=True)
+            if text.startswith('무게'):
+                weights.add(grams(text[2:]))
+    else:
+        for item in soup.select('.xans-product-option th, .xans-product-option option'):
+            text = item.get_text(' ', strip=True)
+            if re.search(r'\d\s*(?:kg|g|그램)\b', text, re.I):
+                values = re.findall(r'\d+(?:\.\d+)?\s*(?:kg|g|그램)\b', text, re.I)
+                weights.update(grams(v) for v in values)
+                if len(values) == 1 and grams(text.split('/')[0]) is None:
+                    weights.add(None)
+        if shop == 'thesamchon':
+            for row in soup.select('.xans-product-detaildesign tr'):
+                text = row.get_text(' ', strip=True)
+                if text.startswith('상품간략설명'):
+                    notes = re.search(r'\[([^\[\]]{2,100})\]$', text)
+                    if notes and re.search('향|산미|달콤|초콜릿|과일|오렌지|카카오|고소', notes[1]):
+                        fields['flavor_notes'] = notes[1].strip()
+        title = soup.select_one('meta[property="og:title"]')
+        name = title.get('content', '') if title else ''
+        if '게이샤' in name:
+            fields['variety'] = '게이샤'
+        method = re.search(r'(무산소|언에어로빅|애너로빅)\s*(워시드|내추럴|내츄럴|허니)', name)
+        if method:
+            fields['process'] = '무산소 ' + method[2]
+        elif shop == 'wondoohouse':
+            labeled = re.search(r'(?:^|\s)(워시드|내추럴|내츄럴|레드허니|옐로우허니|허니|무산소)(?:\s|$)', name)
+            if labeled:
+                fields['process'] = labeled[1]
+    if len(weights) == 1 and None not in weights:
+        fields['weight_g'] = weights.pop()
+    elif weights:
+        # Discard any first-match guess made from the listing title.
+        fields['weight_g'] = None
+        options = sorted(weights - {None})
+        if len(options) > 1:
+            fields['weight_options_g'] = options
+    return fields
+
+
+def title_weight(title):
+    """Only a single package with an explicit unit, never a range or multipack."""
+    if re.search(r'(?:[x×*]\s*\d|\d\s*[x×*]|\d+\s*(?:개입|팩|봉)|\d\s*[-~/]\s*\d)', title, re.I):
+        return None
+    matches = re.findall(r'(?<![\d.,])\d+(?:\.\d+)?\s*(?:kg|g|그램)(?![a-z\d])', title, re.I)
+    return grams(matches[0]) if len(matches) == 1 else None
+
+
+def additional_specs(soup, shop):
+    fields = {}
+    if shop == 'barbaracoco':
+        # The shipping weight may say 1kg even on a 200g pack.
+        template = soup.select_one('template#prodDetailPC')
+        if template:
+            for text in template.find_all(string=True):
+                spec = re.fullmatch(r'(가공방식|품종)\s*·?\s+([가-힣A-Za-z0-9 ·-]{2,70})', text.strip())
+                if spec:
+                    fields[{'가공방식': 'process', '품종': 'variety'}[spec[1]]] = spec[2].strip()
+        summary = soup.select_one('.goods_form .goods_summary')
+        if summary:
+            tags = summary.get_text(' ', strip=True).split('#')
+            notes = [tag.strip() for tag in tags if re.search(
+                '산미|달콤|바디감|고소|초콜릿|초콜렛|카라멜|쓴맛|쌉쌀|과일향|꽃향|단맛|흑설탕|견과류', tag)]
+            if len(tags) > 1 and notes:
+                fields['flavor_notes'] = ', '.join(notes)
+    elif shop == 'coffeelibre':
+        panel = soup.select_one('.edibot-product-detail')
+        parts = list(panel.stripped_strings) if panel else []
+        for i, text in enumerate(parts):
+            if text in ('품종', '가공방식') and i + 1 < len(parts):
+                value = parts[i+1]
+                if value.startswith((':', '：')) and 2 < len(value) < 100:
+                    fields.setdefault('variety' if text == '품종' else 'process', value[1:].strip())
+            if text == '산미 Acidity' and i and ',' in parts[i-1] and len(parts[i-1]) <= 100:
+                fields.setdefault('flavor_notes', parts[i-1])
+    elif shop in ('coffeeplace', 'elcafe', 'waveon', 'namusairo', 'tide'):
+        for row in soup.select('.xans-product-detaildesign tr'):
+            heading, cell = row.select_one('th'), row.select_one('td')
+            if not heading or not cell:
+                continue
+            label = ''.join(heading.stripped_strings).replace(' ', '').lstrip('∙')
+            value = cell.get_text(' ', strip=True)
+            if not value:
+                continue
+            if label == '용량' and grams(value):
+                fields['weight_g'] = grams(value)
+            elif label == '품종' and value.lower() not in ('blend', '블렌드') and '/' not in value:
+                fields['variety'] = value
+            elif label in ('가공법', '가공방법'):
+                fields['process'] = value
+            elif label in ('컵노트', '향미'):
+                fields['flavor_notes'] = re.sub(r'^\[[^\]]+\]\s*', '', value)
+            elif shop == 'waveon' and label == '상품간략설명' and re.search(
+                    '초콜|향미|견과|산미|단맛|과일|달콤|오렌지|캐러멜|설탕|베리|고소|바디감', value):
+                fields['flavor_notes'] = value
+    elif shop == 'bunkercompany':
+        panel = soup.select_one('#shopProductContentInfo')
+        if panel:
+            for item in panel.select('#shopProductCaption'):
+                match = re.fullmatch(r'Cup\s*:\s*(.{2,150})', item.get_text(' ', strip=True), re.I)
+                if match:
+                    fields['flavor_notes'] = match[1]
+                    break
+            title = panel.select_one('h1#shopProductName')
+            name = title.get_text(' ', strip=True) if title else ''
+            for key, pattern in [('process', r'(?:(?:Anaerobic|Pulped|Red|Black|Yellow) )?(?:Washed|Natural|Honey)'),
+                                 ('variety', r'(?:Red |Yellow |Pink )?(?:Geisha|Gesha|Caturra|Typica|Bourbon|Pacamara|Catuai|SL28)')]:
+                match = re.search(r'\b(?:' + pattern + r')\b', name, re.I)
+                if match:
+                    fields[key] = match[0]
+    return fields

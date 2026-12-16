@@ -1,0 +1,6 @@
+{
+  "document": "crawler_reviews/verified_ocr_v1",
+  "sha256": "a42f7c3a42e9d1bd566a411bc6fc4da62302c2c12473761e20eb370528aad3b3",
+  "brands": ["원두집", "제주커피로스테리아"],
+  "fields": ["flavor_notes", "flavor_notes_image", "process", "processing"]
+}

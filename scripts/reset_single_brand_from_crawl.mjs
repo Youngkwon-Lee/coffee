@@ -1,4 +1,5 @@
 import fs from 'fs';
+import { normalizeBean } from './lib/catalog-row.mjs';
 import { initializeApp, cert, applicationDefault } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { applyCrawlBeanWrites } from './lib/crawl-bean-identity.mjs';
@@ -19,7 +20,8 @@ if (!inputPath || !brand) {
 const rows = JSON.parse(fs.readFileSync(inputPath, 'utf8'));
 fs.mkdirSync('reports', { recursive: true });
 
-const filtered = rows.filter((x) => String(x.brand || '').trim() === brand);
+const filtered = rows.filter((x) => String(x.brand || '').trim() === brand).map(normalizeBean);
+if (!filtered.length) throw new Error('No rows for requested brand');
 const snap = await db.collection('beans').where('brand', '==', brand).get();
 fs.writeFileSync(`reports/${brand.replace(/[^a-zA-Z0-9가-힣]+/g,'_')}-backup-${new Date().toISOString().replace(/[:.]/g,'-')}.json`, JSON.stringify(snap.docs.map(d => ({ id: d.id, ...d.data() })), null, 2));
 

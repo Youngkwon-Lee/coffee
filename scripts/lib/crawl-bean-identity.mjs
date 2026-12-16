@@ -1,3 +1,5 @@
+import { catalogHash } from './catalog-row.mjs';
+import { protectReviewedRows } from './verified-ocr.mjs';
 import { createHash } from 'node:crypto';
 
 const RETIRED_PRODUCT_IDS = 'bonanza_product_ids';
@@ -61,11 +63,13 @@ async function loadRetiredIds(db, rows, existingIds) {
 }
 
 export async function applyCrawlBeanWrites(db, rows, existingDocs) {
+  // Read and validate the review snapshot before scheduling any deletes.
+  rows = await protectReviewedRows(db, rows);
   const existingIds = existingBonanzaIds(existingDocs);
   const incomingNumbers = new Set(rows.map(bonanzaNumber));
   const retiredIds = await loadRetiredIds(db, rows, existingIds);
   const writes = crawlBeanWrites(rows, existingDocs, retiredIds);
-  const retainedIds = new Set(writes.map(({ existingId }) => existingId).filter(Boolean));
+  const retainedIds = new Set(writes.map(({ id }) => id));
   const beans = db.collection('beans');
   let batch = db.batch();
   let ops = 0;
@@ -93,7 +97,7 @@ export async function applyCrawlBeanWrites(db, rows, existingDocs) {
     if (ops >= 400) await commit();
   }
   for (const { id, row } of writes) {
-    batch.set(beans.doc(id), row);
+    batch.set(beans.doc(id), row.updatedAt ? { ...row, hash: catalogHash(row) } : row);
     ops++;
     if (ops >= 400) await commit();
   }

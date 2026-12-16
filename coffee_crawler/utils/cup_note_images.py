@@ -1,6 +1,7 @@
 """Read explicitly labeled cup notes from official product images."""
 
 import hashlib
+import json
 import logging
 import os
 import re
@@ -95,7 +96,7 @@ def _read_caption(detections):
     return ' '.join(text for _, text in sorted(words))
 
 
-def _read_tesseract_lines(payload, logger, language, page_mode):
+def _read_tesseract_lines(payload, logger, language, page_mode, *, table=False, min_confidence=75, column_gap=None):
     """Keep Tesseract's spacing and punctuation after checking every word's confidence."""
     command = ['tesseract']
     env = {**os.environ, 'OMP_THREAD_LIMIT': '1'}
@@ -116,6 +117,23 @@ def _read_tesseract_lines(payload, logger, language, page_mode):
     rows = [line.split('\t') for line in output.stdout.decode('utf-8').splitlines() if line.strip()]
     lines = [' '.join(row[0].split()) for row in rows if len(row) == 1]
     words = [row for row in rows if len(row) == 12 and row[0] == '5']
+    if column_gap:
+        # Keep spaces between illustrations, not the spaces OCR inserts inside Korean words.
+        groups = []
+        right = None
+        for word in words:
+            x = int(word[6])
+            if right is None or x - right > column_gap:
+                groups.append('')
+            groups[-1] += word[11]
+            right = x + int(word[8])
+        return groups
+    if table:
+        grouped = {}
+        for word in words:
+            grouped.setdefault(tuple(word[1:5]), []).append(word)
+        return [' '.join(w[11] for w in line) if all(float(w[10]) >= min_confidence for w in line)
+                else '?' for line in grouped.values()]
     if not words or any(float(row[10]) < 80 for row in words):
         return []
     if ''.join(part for line in lines for part in line.split()) != ''.join(
@@ -172,11 +190,16 @@ class CupNoteImages:
                 layout = (self.crop, self.caption_band, self.caption_columns)
             if self.tesseract_mode:
                 layout = (layout, self.tesseract_mode)
+                if self.tesseract_mode in ('jejucr', 'wondoohouse'):
+                    layout = (layout, 'card-v4')
             digest = hashlib.sha256(repr(layout).encode())
             digest.update(image)
             key = self.cache / digest.hexdigest()
             try:
-                return _clean_note_values(key.read_text(encoding='utf-8'))
+                cached = key.read_text(encoding='utf-8')
+                if self.tesseract_mode in ('coffee304_table', 'samchon_bulk', 'jejucr', 'wondoohouse') and cached.startswith('{'):
+                    return json.loads(cached)
+                return _clean_note_values(cached)
             except OSError:
                 pass
 
@@ -185,9 +208,36 @@ class CupNoteImages:
             from PIL import Image
             with Image.open(BytesIO(image)) as source:
                 width, height = source.size
-                if width * height > MAX_PIXELS:
+                bulk = self.tesseract_mode == 'samchon_bulk'
+                if bulk and source.size != (900, 7350):
                     return ''
+                if not bulk and width * height > MAX_PIXELS:
+                    return ''
+                if self.tesseract_mode in ('jejucr', 'wondoohouse'):
+                    if self.tesseract_mode == 'jejucr':
+                        if source.size != (860, 1594) and not (760 <= width <= 1100 and 1.68 <= height / width <= 1.71):
+                            return ''
+                        reader = self._jeju_card
+                    else:
+                        if source.size != (1920, 1080):
+                            return ''
+                        reader = self._wondoo_card
+                    self.remaining -= 1
+                    fields = reader(source)
+                    if fields:
+                        self._save(key, json.dumps(fields, ensure_ascii=False))
+                    return fields
                 self.remaining -= 1
+                if bulk:
+                    fields = self._samchon_table(source)
+                    if fields:
+                        self._save(key, json.dumps(fields, ensure_ascii=False))
+                    return fields
+                if self.tesseract_mode == 'coffee304_table':
+                    fields = self._coffee304_table(source)
+                    if fields and fields.get('flavor_notes'):
+                        self._save(key, json.dumps(fields, ensure_ascii=False))
+                        return fields
                 card = source
                 if self.crop:
                     left, top, right, bottom = self.crop
@@ -219,6 +269,160 @@ class CupNoteImages:
         except (OSError, ValueError, requests.RequestException) as exc:
             self.logger.info("컵노트 이미지 처리 보류: %s", exc)
             return None
+
+    def _panel(self, image, box, language, scale=2, mode='6', gap=None):
+        crop = image.crop(box)
+        payload = self._png(crop.resize((crop.width * scale, crop.height * scale)))
+        return _read_tesseract_lines(payload, self.logger, language, mode,
+                                     table=True, min_confidence=0, column_gap=gap)
+
+    def _wondoo_card(self, image):
+        heading = self._panel(image, (92, 449, 260, 522), 'kor', mode='7')
+        if heading is None:
+            return None
+        if ''.join(heading).replace(' ', '') != '플레이버':
+            return {}
+        # Ignore the map, the recommendations below the card and all roast scale labels.
+        notes = self._panel(image, (92, 682, 1030, 748), 'kor', mode='7', gap=66)
+        if notes is None:
+            return None
+        if not 2 <= len(notes) <= 5:
+            return {}
+        captions = []
+        for i, note in enumerate(notes):
+            if not re.fullmatch(r'[가-힣]{2,14}(?:/[가-힣]{2,12})?', note):
+                continue
+            if '조골릿' in note:
+                alternate = self._panel(image, (92, 682, 1030, 748), 'kor', scale=3, mode='7', gap=99)
+                if not alternate or len(alternate) != len(notes) or alternate[i] != note.replace('조골릿', '초콜릿'):
+                    return {}
+                note = alternate[i]
+            captions.append(note.replace('조콜릿', '초콜릿').replace('굽직한', '굵직한'))
+        return {'flavor_notes': ', '.join(captions)} if len(captions) >= 2 else {}
+
+    def _jeju_card(self, image):
+        w, h = image.size
+        if image.size == (860, 1594):
+            heading = self._panel(image, (15, 670, 448, 766), 'kor+eng')
+            if not heading or heading[0].replace(' ', '') != 'CupNote.':
+                return {}
+            row = self._panel(image, (25, 710, 435, 767), 'kor', mode='7')
+            description = self._panel(image, (35, 800, 601, 878), 'kor')
+            fields = {}
+            if row:
+                notes = _clean_note_values(row[0].replace(' ', ''))
+                if notes:
+                    fields['flavor_notes'] = notes
+            text = ''.join(description or []).replace(' ', '')
+            if '사탕수수(슈가케인)' in text and '카페인' in text and '덜어내' in text:
+                fields['process'] = '슈가케인 디카페인'
+            return fields
+        # Older cards have a smaller canvas and sometimes a second line of notes.
+        small = w < 900
+        panel = self._panel(image, (0, 580, 450, 760) if small else (0, 615, 490, 765), 'kor+eng')
+        if panel is None:
+            return None
+        lines = [line.replace(' ', '') for line in panel]
+        heading = next((i for i, line in enumerate(lines) if re.fullmatch(r'CupNote[.:]?', line, re.I)), None)
+        if heading is None or heading + 1 >= len(lines):
+            return {}
+        notes = lines[heading+1].removeprefix('향미노트:')
+        if notes.endswith(',') and heading + 2 < len(lines):
+            notes += lines[heading+2]
+        if not small:
+            korean = self._panel(image, (0, int(h*.417), w//2, int(h*.452)), 'kor', scale=3)
+            if korean:
+                candidate = korean[0].replace(' ', '')
+                if candidate.count(',') >= notes.count(','):
+                    # Keep a corroborated reading when the larger scale drops a final consonant.
+                    if '곳향' in candidate:
+                        alternate = self._panel(image, (0, int(h*.417), w//2, int(h*.452)), 'kor')
+                        if alternate and alternate[0].replace(' ', '') == candidate.replace('곳향', '꽃향'):
+                            candidate = alternate[0].replace(' ', '')
+                        else:
+                            candidate = ''
+                    notes = candidate
+        fields = {}
+        # Corrections are limited to complete caption tokens, never descriptive prose.
+        corrections = {'감글': '감귤', '코컷': '코코넛', '다크조콜릿': '다크초콜릿',
+                       '정사과': '청사과', '헤이즐': '헤이즐넛'}
+        tokens = [corrections.get(n, n) for n in notes.split(',')]
+        if 2 <= len(tokens) <= 9 and all(re.fullmatch('[가-힣]{2,14}', n) for n in tokens):
+            fields['flavor_notes'] = ', '.join(tokens)
+        specs = self._panel(image, (100, 860, w, 1050) if small else (118, 972, w, 1140), 'kor+eng')
+        if specs is None:
+            return None
+        for line in specs:
+            label, sep, value = line.replace(' ', '').partition(':')
+            if sep and label == '가공방식':
+                method = re.fullmatch(
+                    r'(?:워시드|내추럴|허니)?[(]?((?:Anaerobic|Fully|Pulped)?(?:Washed|Natural|Honey))[)]?',
+                    value, re.I)
+                if method:
+                    fields['process'] = re.sub(r'(?<=[a-z])(?=[A-Z])', ' ', method[1])
+        return fields
+
+    def _samchon_table(self, image):
+        # Only the 900 x 7350 bulk template, and only if both headings are present.
+        def read(box, lang, scale=2, confidence=75):
+            crop = image.crop(box)
+            payload = self._png(crop.resize((crop.width * scale, crop.height * scale)))
+            return _read_tesseract_lines(payload, self.logger, lang, '6', table=True,
+                                         min_confidence=confidence) or []
+
+        panel = read((45, 3370, 850, 3850), 'kor+eng')
+        if '산지 프로세싱' not in panel or '품종 고도' not in panel:
+            return {}
+        result = {}
+        row = panel.index('산지 프로세싱') + 1
+        if row < len(panel):
+            method = re.search(r'(워시드|내추럴|허니)$', panel[row].replace(' ', ''))
+            if method:
+                result['process'] = method[1]
+        # Hyphen-separated codes often split differently. Require agreement at two scales.
+        readings = {''.join(read((75, 3730, 410, 3840), 'eng', scale, 60)).replace(' ', '')
+                    for scale in (2, 3)}
+        if len(readings) == 1:
+            codes = readings.pop().split('-')
+            if all(re.fullmatch(r'(?:SL\d{2}|RUIRU11|BATIAN)', code) for code in codes):
+                result['variety'] = ', '.join(codes)
+        return result
+
+    def _coffee304_table(self, image):
+        # The two columns share baselines. Reading them together mixes region into flavor.
+        w, h = image.size
+        if not (2.4 < h / w < 2.6):
+            return {}
+        fields = {}
+        for left, right in ((0.07, 0.50), (0.50, 0.93)):
+            panel = image.crop((round(w * left), round(h * .435), round(w * right), round(h * .82)))
+            panel = panel.resize((740, 1648))
+            lines = _read_tesseract_lines(self._png(panel), self.logger, 'eng', '6', table=True)
+            if not lines:
+                continue
+            for i, label in enumerate(lines[:-1]):
+                value = lines[i+1]
+                if label == 'Flavor':
+                    for end in range(i+2, min(i+5, len(lines))):
+                        if lines[end] in ('Farm', 'Washing Station', 'Producer', 'Station'):
+                            notes = _clean_note_values(' '.join(lines[i+1:end]))
+                            if notes:
+                                fields['flavor_notes'] = notes
+                            break
+                elif label == 'Process' and value in ('Washed', 'Natural', 'Honey', 'Anaerobic Natural'):
+                    fields['process'] = value
+                elif label == 'Variety' and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9 ,.-]{1,55}', value):
+                    if not FIELD.match(value):
+                        fields['variety'] = value
+        if not fields.get('variety') and image.size == (860, 2140):
+            crop = image.crop((430, 1220, 830, 1310)).resize((1600, 360))
+            lines = _read_tesseract_lines(self._png(crop), self.logger, 'eng', '6', table=True)
+            if lines and len(lines) == 2 and lines[0] == 'Variety':
+                # Only normalize the known cultivar code, never arbitrary words.
+                codes = re.sub(r'(?i)\bRuiru[1lI]{2}\b', 'Ruiru 11', lines[1]).split(', ')
+                if all(re.fullmatch(r'SL\d{2}|Ruiru 11|Batian', code) for code in codes):
+                    fields['variety'] = ', '.join(codes)
+        return fields
 
     @staticmethod
     def _png(image):

@@ -89,3 +89,39 @@ test('catalog apply restores a legacy ID after a product leaves the public list'
   assert.equal(docs.get('beans/' + legacyId).name, 'Restocked');
   assert.equal(docs.has('beans/' + digest('bonanza:496')), false);
 });
+
+import { mergeReviewedRows } from '../lib/verified-ocr.mjs';
+import { normalizeBean, catalogHash } from '../lib/catalog-row.mjs';
+
+test('reviewed OCR survives a missing image and wrong OCR without freezing prices or options', () => {
+  const item = { brand: '원두집', name: 'fixture', link: 'https://example.org/1' };
+  const review = { ...item, process: 'Washed', flavor_notes: '사과, 홍차', flavor_notes_image: 'https://example.org/card.png' };
+  for (const incoming of [{ flavor_notes_image_pending: 'other' }, { flavor_notes: 'banner', processing: 'Honey' }]) {
+    const raw = normalizeBean({ ...item, ...incoming, price: 12000, weight_options_g: [200, 500] });
+    const [result] = mergeReviewedRows([raw], [review]);
+    assert.equal(result.flavor_notes, review.flavor_notes);
+    assert.equal(result.flavor_notes_image, review.flavor_notes_image);
+    assert.equal(result.process, 'Washed');
+    assert.equal(result.processing, undefined);
+    assert.equal(result.flavor_notes_image_pending, undefined);
+    assert.equal(result.price, 12000);
+    assert.deepEqual(result.weight_options_g, [200, 500]);
+    assert.notEqual(catalogHash(result), catalogHash(raw));
+  }
+});
+
+test('a review hold suppresses disputed fields only on the same product', () => {
+  const item = { brand: '제주커피로스테리아', name: 'fixture', link: 'https://example.org/2' };
+  const input = { ...item, flavor_notes: 'wrong', process: 'wrong', price: 15000 };
+  const others = [{ ...input, name: 'different' }, { ...input, link: 'https://example.org/3' }];
+  const [held, ...untouched] = mergeReviewedRows([input, ...others], [{ ...item, hold: true }]);
+  assert.deepEqual(held, { ...item, price: 15000 });
+  assert.deepEqual(untouched, others);
+});
+
+test('missing or corrupt reviews stop writes before a batch can delete products', async () => {
+  for (const data of [undefined, { payload: '[]' }]) {
+    const db = { doc: () => ({ get: async () => ({ data: () => data }) }) };
+    await assert.rejects(applyCrawlBeanWrites(db, [{ brand: '원두집' }], []), /verified coffee/);
+  }
+});
