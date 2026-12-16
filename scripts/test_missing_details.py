@@ -26,6 +26,12 @@ class RecoveryTests(unittest.TestCase):
         reader._panel.return_value = ['품종 Bourbon', '가공 방식 Washed']
         self.assertEqual(reader._supplement_card(image), {})
 
+    def test_hytte_requires_all_components_to_have_a_method(self):
+        html = '<template id="prodDetailPC">블렌드 구성:<br>Brazil A Pulped Natural<br>Peru B Washed<br>커피 설명</template>'
+        for name, expected in [('Washed', {'process': 'Pulped Natural + Washed'}), ('Unknown', {})]:
+            panel = BeautifulSoup(html.replace('Washed', name), 'html.parser')
+            self.assertEqual(labeled_details(panel, 'hytte', 'blend'), expected)
+
     def test_origin_specs_require_product_panels(self):
         cases = [
             ('beanbrothers', '<div class="detail_view"><div class="txt">FACT SHEET'

@@ -167,7 +167,7 @@ class CupNoteImages:
         self.tesseract_mode = tesseract_mode
         default_root = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache')
         self.cache = Path(os.environ.get('COFFEE_CUP_NOTE_CACHE') or default_root / 'coffee-crawler') / CACHE_VERSION
-        self.remaining = {'samchon_bulk': 48, 'waveon': 24, 'jejucr': 48}.get(tesseract_mode, MAX_FRESH_OCR)
+        self.remaining = {'samchon_bulk': 48, 'waveon': 24, 'jejucr': 48, 'wondoohouse': 56}.get(tesseract_mode, MAX_FRESH_OCR)
 
     def read(self, image_url, product_url):
         """Return verified notes, an empty string for no notes, or None on a transient failure."""
@@ -190,12 +190,14 @@ class CupNoteImages:
                 layout = (self.crop, self.caption_band, self.caption_columns)
             if self.tesseract_mode:
                 layout = (layout, self.tesseract_mode)
+                if self.tesseract_mode == 'coffee304_table':
+                    layout = (layout, 'spec-v2')
                 if self.tesseract_mode == 'waveon':
                     layout = (layout, 'blend-header-v1')
                 if self.tesseract_mode == 'samchon_bulk':
                     layout = (layout, 'notes-v2')
                 if self.tesseract_mode in ('jejucr', 'wondoohouse'):
-                    layout = (layout, 'card-v5' if self.tesseract_mode == 'jejucr' else 'card-v4')
+                    layout = (layout, 'card-v6')
             digest = hashlib.sha256(repr(layout).encode())
             digest.update(image)
             key = self.cache / digest.hexdigest()
@@ -263,8 +265,10 @@ class CupNoteImages:
                     if fields:
                         self._save(key, json.dumps(fields, ensure_ascii=False))
                     return fields
+                partial = {}
                 if self.tesseract_mode == 'coffee304_table':
                     fields = self._coffee304_table(source)
+                    partial = fields
                     if fields and fields.get('flavor_notes'):
                         self._save(key, json.dumps(fields, ensure_ascii=False))
                         return fields
@@ -289,11 +293,16 @@ class CupNoteImages:
                 else:
                     detections = self.recognize(payload)
                     if detections is None:
-                        return None
+                        return partial or None
                     notes = (self._read_illustrated_notes(card, detections)
                              if self.caption_columns else extract_cup_notes(detections))
                     if notes is None:
                         return None
+            if partial:
+                if notes:
+                    partial['flavor_notes'] = notes
+                self._save(key, json.dumps(partial, ensure_ascii=False))
+                return partial
             self._save(key, notes)
             return notes
         except (OSError, ValueError, requests.RequestException) as exc:
@@ -328,7 +337,19 @@ class CupNoteImages:
                     return {}
                 note = alternate[i]
             captions.append(note.replace('조콜릿', '초콜릿').replace('굽직한', '굵직한'))
-        return {'flavor_notes': ', '.join(captions)} if len(captions) >= 2 else {}
+        fields = {'flavor_notes': ', '.join(captions)} if len(captions) >= 2 else {}
+        # The seller sometimes states the cultivar in the English title or Korean description.
+        if image is not None:
+            box = (50, 52, 1800, 438)
+            lines = self._panel(image, box, 'kor+eng', scale=1) or []
+            text = ''.join(lines).replace(' ', '')
+            if '버번,티피카품종입니다' in text:
+                fields['variety'] = '버번, 티피카'
+            elif '카투라' in text or 'Caturra' in text:
+                title = self._panel(image, box, 'eng', scale=1) or []
+                if any(re.fullmatch(r'Costa Rica [A-Za-z ]+ Caturra', line) for line in title):
+                    fields['variety'] = 'Caturra'
+        return fields
 
     def _jeju_card(self, image):
         w, h = image.size
@@ -349,7 +370,7 @@ class CupNoteImages:
             return fields
         # Older cards have a smaller canvas and sometimes a second line of notes.
         small = w < 900
-        panel = self._panel(image, (0, 580, 450, 760) if small else (0, 615, 490, 765), 'kor+eng')
+        panel = self._panel(image, (0, 490, 450, 760) if small else (0, 615, 490, 765), 'kor+eng')
         if panel is None:
             return None
         lines = [line.replace(' ', '') for line in panel]
@@ -382,9 +403,16 @@ class CupNoteImages:
         specs = self._panel(image, (100, 860, w, 1050) if small else (118, 972, w, 1140), 'kor+eng')
         if specs is None:
             return None
+        if small and not any('품종' in line.replace(' ', '') for line in specs):
+            upper = self._panel(image, (60, 760, w, 980), 'kor+eng') or []
+            specs.extend(line for line in upper if line.replace(' ', '').startswith('품종:'))
         for line in specs:
             label, sep, value = line.replace(' ', '').partition(':')
             if sep and label == '품종':
+                if 'Ruirul1' in value and not small:
+                    english = self._panel(image, (100, 960, 936, 1142), 'eng') or []
+                    if any(row.replace(' ', '').endswith(':' + value) for row in english):
+                        value = value.replace('Ruirul1', 'Ruiru11')
                 variety = self._jeju_variety(value)
                 if variety:
                     fields['variety'] = variety
