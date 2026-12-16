@@ -201,7 +201,7 @@ class CupNoteImages:
             key = self.cache / digest.hexdigest()
             try:
                 cached = key.read_text(encoding='utf-8')
-                if self.tesseract_mode in ('bunker', 'coffee304_table', 'samchon_bulk', 'waveon', 'jejucr', 'wondoohouse') and cached.startswith('{'):
+                if self.tesseract_mode in ('lowkey_details', 'bunker', 'coffee304_table', 'samchon_bulk', 'waveon', 'jejucr', 'wondoohouse') and cached.startswith('{'):
                     return json.loads(cached)
                 return _clean_note_values(cached)
             except OSError:
@@ -235,8 +235,9 @@ class CupNoteImages:
                         self._save(key, json.dumps(fields, ensure_ascii=False))
                     return fields
                 self.remaining -= 1
-                if self.tesseract_mode == 'bunker':
-                    fields = self._bunker_process(source)
+                if self.tesseract_mode in ('bunker', 'lowkey_details'):
+                    fields = (self._lowkey_details(source) if self.tesseract_mode == 'lowkey_details'
+                              else self._bunker_process(source))
                     if fields:
                         self._save(key, json.dumps(fields, ensure_ascii=False))
                     return fields
@@ -405,6 +406,40 @@ class CupNoteImages:
         method = re.fullmatch('프로세싱(워시드|내추럴|허니|웻훌링|워터디카페인)', panel)
         if method:
             fields['process'] = method[1]
+        return fields
+
+    def _lowkey_details(self, image):
+        if image.width not in (860, 861) or not 2500 <= image.height <= 5000:
+            return {}
+        rgba = image.convert('RGBA')
+        from PIL import Image
+        card = Image.new('RGB', image.size, 'white')
+        card.paste(rgba, mask=rgba.getchannel('A'))
+        if image.height < 3000:
+            lines = self._panel(card, (15, 820, 830, 985), 'eng', scale=1)
+            text = ' '.join(lines or [])
+            pack = re.search(r'(\d+)\s*curated cupping samples from Lowkey \((\d+)g each\)', text)
+            total = re.search(r'\b(\d+)g per package\b', text)
+            if pack and total and int(pack[1]) * int(pack[2]) == int(total[1]):
+                return {'weight_g': int(total[1])}
+            return {}
+        lines = self._panel(card, (25, round(card.height*.74), 840, card.height-55), 'eng', scale=1)
+        if not lines or 'Growing details' not in lines:
+            return {}
+        start = lines.index('Growing details')
+        fields = {}
+        if 'Cup note' in lines[:start]:
+            notes = _clean_note_values(' '.join(lines[lines.index('Cup note')+1:start]))
+            if notes:
+                fields['flavor_notes'] = notes
+        for line in lines[start+1:]:
+            variety = re.fullmatch(r'Variety\s*:\s*([A-Za-z0-9][A-Za-z0-9, -]{1,45})', line)
+            method = re.fullmatch(r'Process\s*:?\s*((?:Fully |Anaerobic )?(?:Washed|Natural|Honey)'
+                                  r'(?: Dry Fermentation| Aerobic)?)', line)
+            if variety:
+                fields['variety'] = variety[1]
+            if method:
+                fields['process'] = method[1]
         return fields
 
     def _bunker_process(self, image):

@@ -92,6 +92,13 @@ def title_weight(title):
 
 def additional_specs(soup, shop):
     fields = {}
+    if shop == 'lowkey':
+        sizes = {grams(item.get_text(' ', strip=True)) for item in soup.select('select option')}
+        sizes.discard(None)
+        if len(sizes) == 1:
+            fields['weight_g'] = sizes.pop()
+        elif sizes:
+            fields.update(weight_g=None, weight_options_g=sorted(sizes))
     if shop in ('coffeeplace', 'coffeelibre'):
         # Cafe24 renders pack sizes either as option tags or as buttons.
         sizes = set()

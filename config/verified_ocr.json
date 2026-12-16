@@ -1,6 +1,6 @@
 {
-  "document": "crawler_reviews/verified_ocr_v5",
-  "sha256": "216a20423ec1e9bed532cbcf2ea7817ab0fb123232902fd771de816a7519e92f",
+  "document": "crawler_reviews/verified_ocr_v6",
+  "sha256": "b5930853265f6b9aabdb7550e2569445fff4eb99c63aeaa7cb9f9f08d40cb89d",
   "brands": [
     "원두집",
     "제주커피로스테리아",
@@ -10,7 +10,11 @@
     "벙커컴퍼니",
     "커피플레이스",
     "샘트리커피",
-    "커피리브레"
+    "커피리브레",
+    "나무사이로",
+    "로우키",
+    "디폴트벨류",
+    "유동커피"
   ],
   "fields": [
     "flavor_notes",

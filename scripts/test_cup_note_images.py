@@ -27,6 +27,34 @@ FLAVOR_PANEL = [
 
 
 class CupNoteTests(unittest.TestCase):
+    def test_lowkey_details_require_growing_panel_and_keep_extended_process(self):
+        reader = CupNoteImages(None, Mock())
+        image = Image.new('RGBA', (861, 3233))
+        reader._panel = Mock(return_value=['Cup note', 'Yellow Peach, Lemon Myrtle',
+                                           'Growing details', 'Variety : Heirloom',
+                                           'Process : Washed Dry Fermentation', 'Crop year : 2026'])
+        self.assertEqual(reader._lowkey_details(image), {
+            'flavor_notes': 'Yellow Peach, Lemon Myrtle', 'variety': 'Heirloom',
+            'process': 'Washed Dry Fermentation'})
+        reader._panel = Mock(return_value=['Variety : Heirloom', 'Process : Washed'])
+        self.assertEqual(reader._lowkey_details(image), {})
+
+    def test_lowkey_cupping_pack_requires_matching_total(self):
+        reader = CupNoteImages(None, Mock())
+        image = Image.new('RGB', (860, 2633))
+        for grams in (60, 100):
+            reader._panel = Mock(return_value=['4 curated cupping samples from Lowkey (15g each)',
+                                               f'{grams}g per package'])
+            self.assertEqual(reader._lowkey_details(image), {'weight_g': 60} if grams == 60 else {})
+
+    def test_lowkey_selectable_weights(self):
+        from bs4 import BeautifulSoup
+        from coffee_crawler.utils.product_specs import product_specs
+        html = '<select><option>100g</option><option>500g</option><option>1kg</option></select>'
+        self.assertEqual(product_specs(BeautifulSoup(html, 'html.parser'), 'lowkey'),
+                         {'weight_g': None, 'weight_options_g': [100, 500, 1000]})
+
+
     def test_bunker_process_requires_a_label(self):
         reader = CupNoteImages(None, Mock())
         card = Mock(width=1000, height=3777)
