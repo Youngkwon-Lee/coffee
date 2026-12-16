@@ -201,7 +201,7 @@ class CupNoteImages:
             key = self.cache / digest.hexdigest()
             try:
                 cached = key.read_text(encoding='utf-8')
-                if self.tesseract_mode in ('lazimcoffee', 'biroso', 'coffeebunker', 'hocuspocus', 'elcafe_table', 'lowkey_details', 'bunker', 'coffee304_table', 'samchon_bulk', 'waveon', 'jejucr', 'wondoohouse') and cached.startswith('{'):
+                if self.tesseract_mode in ('blackup', 'lazimcoffee', 'biroso', 'coffeebunker', 'hocuspocus', 'elcafe_table', 'lowkey_details', 'bunker', 'coffee304_table', 'samchon_bulk', 'waveon', 'jejucr', 'wondoohouse') and cached.startswith('{'):
                     return json.loads(cached)
                 return _clean_note_values(cached)
             except OSError:
@@ -234,7 +234,7 @@ class CupNoteImages:
                     if fields:
                         self._save(key, json.dumps(fields, ensure_ascii=False))
                     return fields
-                if self.tesseract_mode in ('lazimcoffee', 'biroso', 'coffeebunker', 'hocuspocus'):
+                if self.tesseract_mode in ('blackup', 'lazimcoffee', 'biroso', 'coffeebunker', 'hocuspocus'):
                     self.remaining -= 1
                     fields = self._supplement_card(source)
                     if fields:
@@ -424,7 +424,26 @@ class CupNoteImages:
     def _supplement_card(self, image):
         w, h = image.size
         fields = {}
-        if self.tesseract_mode == 'lazimcoffee' and w == 1720 and h in (2854, 2942, 2976):
+        if self.tesseract_mode == 'blackup' and w == 1000 and 2500 <= h <= 5500:
+            lines = self._panel(image, (95, 620, 908, 1580), 'kor+eng', scale=1) or []
+            if 'Information' not in lines:
+                return {}
+            start = lines.index('Information') + 1
+            for i in range(start, min(start + 5, len(lines) - 1)):
+                variety = re.fullmatch(r'품\s*종 ([A-Za-z0-9, -]{3,65})', lines[i])
+                method = re.fullmatch(r'가공\s*방식 (.+)', lines[i+1])
+                if not variety or not method:
+                    continue
+                cultivars = {'74158', 'Chakira', 'Catimor', 'Caturra', 'Abyssinia', 'Pink Bourbon',
+                             'Mejorado', 'Milenio', 'Castillo', 'Colombia', 'Geisha', 'Bourbon', 'Typica'}
+                values = [v.strip() for v in variety[1].split(',')]
+                if all(v in cultivars for v in values):
+                    fields['variety'] = ', '.join(values)
+                if method[1] in ('Natural', 'Washed', 'Fully Washed', 'Thermal Shock Washed',
+                                 'Washed, Decaf E.A', 'Honey', 'Anaerobic Natural'):
+                    fields['process'] = method[1]
+                break
+        elif self.tesseract_mode == 'lazimcoffee' and w == 1720 and h in (2854, 2942, 2976):
             y = 1256 if h == 2854 else 196
             labels = self._panel(image, (175, y+56, 1560, y+98), 'eng', scale=1, gap=120)
             if labels == ['TASTINGNOTE'] * 3:

@@ -103,6 +103,23 @@ class SelectorTests(unittest.TestCase):
         self.assertEqual(result['weight_options_g'], [200, 500])
         self.assertEqual(result['flavor_notes'], '다크 초콜릿과 묵직한 바디')
 
+    def test_terarosa_uses_title_instead_of_expiration_date(self):
+        from coffee_crawler.crawlers.terarosa_crawler import TerarosaCrawler
+        crawler = TerarosaCrawler('terarosa', self.config['cafes']['terarosa'])
+        rows = [{'itemname': name, 'datevalue': '2028.10.01', 'datetype': '소비기한'}
+                for name in ['과테말라 부르봉 워시드', '하우스 블렌드', '에티오피아 토착종 워시드']]
+        with patch.object(crawler, '_safe_request', side_effect=[
+                (SimpleNamespace(text='<meta name="csrf-token" content="fixture">'), True),
+                (SimpleNamespace(json=lambda: {'rows': rows}), True)]):
+            beans = crawler._crawl_impl()
+        self.assertEqual(beans[0]['variety'], '부르봉')
+        self.assertEqual(beans[0]['process'], '워시드')
+        self.assertFalse(beans[1]['process'])
+        self.assertNotIn('origin', beans[1])
+        self.assertEqual(beans[2]['variety'], '토착종')
+        self.assertNotIn('variety', crawler._extract_bean_info('원두 74158'))
+        self.assertEqual(crawler._extract_bean_info('에티오피아 두완초 74158 내추럴')['variety'], '74158')
+
     def test_compound_processing_is_not_reduced_to_a_generic_term(self):
         from coffee_crawler.crawlers.html_crawler import HtmlCrawler
         crawler = HtmlCrawler('coffeeplace', self.config['cafes']['coffeeplace'])
