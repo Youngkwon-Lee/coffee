@@ -4,6 +4,7 @@ import logging
 from pathlib import Path
 import sys
 import time
+from urllib.parse import urlparse
 
 import requests
 import yaml
@@ -19,6 +20,8 @@ def main(path):
     logger = logging.getLogger('catalog-enrichment')
     cafes = yaml.safe_load((ROOT / 'config/crawler_config.yaml').read_text(encoding='utf-8'))['cafes']
     rows = json.loads(path.read_text(encoding='utf-8'))
+    encodings = {urlparse(cafe['url']).netloc: cafe['encoding']
+                 for cafe in cafes.values() if cafe.get('encoding')}
     readers = {}
     deadline = time.monotonic() + 480
 
@@ -42,7 +45,7 @@ def main(path):
                 body.extend(chunk)
                 if len(body) > 3_000_000 or time.monotonic() >= deadline:
                     return None
-        return BeautifulSoup(body, 'html.parser', from_encoding='utf-8')
+        return BeautifulSoup(bytes(body), 'html.parser', from_encoding=encodings.get(urlparse(link).netloc, 'utf-8'))
 
     keys = ('weight_g', 'weight_options_g', 'variety', 'process', 'flavor_notes')
     before = [tuple(row.get(key) for key in keys) for row in rows]
