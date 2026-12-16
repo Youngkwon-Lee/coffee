@@ -50,6 +50,59 @@ def _bonanza(soup):
     return fields
 
 
+def _origin_specs(soup, shop):
+    """Read only explicit fields in the current product's spec panel."""
+    fields = {}
+
+    def put(field, value):
+        value = ' '.join(value.split()).strip()
+        if 1 < len(value) <= 100 and not re.search(r'[:：]|미공개|미표기|별도|참조|비공개|배송|없음', value):
+            fields.setdefault(field, value)
+
+    def labeled(line):
+        label, _, value = line.replace('\u202d', '').partition(':')
+        label = label.replace(' ', '')
+        if label == '품종':
+            put('variety', value)
+        elif label in ('가공', '가공방식', '가공방법'):
+            put('process', value)
+
+    if shop == 'beanbrothers':
+        sheets = [t for t in soup.select('.detail_view .txt') if 'FACT SHEET' in t.get_text()]
+        if len(sheets) == 1:
+            for row in sheets[0].select('p'):
+                labeled(row.get_text(' ', strip=True))
+    elif shop == 'ulurucoffee':
+        for title in soup.select('.product_detail_contents .in_cont_box_tit'):
+            lines = list(title.parent.stripped_strings)
+            if lines[:1] == ['INFO']:
+                for line in lines[1:]:
+                    labeled(line)
+            elif lines[:1] == ['PROCESSING'] and re.fullmatch(
+                    r'(?:Washed|Natural|Honey)(?:, (?:Washed|Natural|Honey))*', lines[-1]):
+                put('process', lines[-1])
+    elif shop == 'sparrowcoffee':
+        for label in soup.select('#prdDetail #detailArea strong'):
+            parts = list(label.parent.stripped_strings)
+            if len(parts) == 2 and parts[0] in ('Variety', 'Process'):
+                put(parts[0].lower(), parts[1])
+    elif shop in ('coffeemontage', 'fritz'):
+        panel = soup.select_one('.detail_explain_box' if shop == 'coffeemontage' else '#prdDscp')
+        lines = list(panel.stripped_strings) if panel else []
+        for i, line in enumerate(lines[:-1]):
+            value = lines[i + 1]
+            if line == 'Variety' and i and lines[i-1] == '품종' and value.startswith('- '):
+                if value.endswith(',') and i+2 < len(lines) and re.fullmatch('[0-9]{5}', lines[i+2]):
+                    value += ' ' + lines[i+2]
+                if not value.endswith(','):
+                    put('variety', value[2:])
+            elif line == '품종 Variety' and value.startswith(': '):
+                put('variety', value[2:])
+            elif line in ('Processing Method', '가공방식 Processing Method') and value.startswith(': '):
+                put('process', value[2:])
+    return fields
+
+
 def _seller_fields(soup, shop, link, fields, sizes):
     def weights(value):
         for part in re.split(r'[,/]', value):
@@ -114,7 +167,7 @@ def _seller_fields(soup, shop, link, fields, sizes):
 
 
 def labeled_details(soup, shop, name, link=''):
-    fields = _bonanza(soup) if shop == 'bonanza' else {}
+    fields = _bonanza(soup) if shop == 'bonanza' else _origin_specs(soup, shop)
     sizes = set()
     _seller_fields(soup, shop, link, fields, sizes)
     for row in soup.select('.xans-product-option tr, .xans-product-detaildesign tr'):

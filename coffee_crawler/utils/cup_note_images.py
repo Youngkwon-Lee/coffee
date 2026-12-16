@@ -167,7 +167,7 @@ class CupNoteImages:
         self.tesseract_mode = tesseract_mode
         default_root = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache')
         self.cache = Path(os.environ.get('COFFEE_CUP_NOTE_CACHE') or default_root / 'coffee-crawler') / CACHE_VERSION
-        self.remaining = {'samchon_bulk': 48, 'waveon': 24}.get(tesseract_mode, MAX_FRESH_OCR)
+        self.remaining = {'samchon_bulk': 48, 'waveon': 24, 'jejucr': 48}.get(tesseract_mode, MAX_FRESH_OCR)
 
     def read(self, image_url, product_url):
         """Return verified notes, an empty string for no notes, or None on a transient failure."""
@@ -193,9 +193,9 @@ class CupNoteImages:
                 if self.tesseract_mode == 'waveon':
                     layout = (layout, 'blend-header-v1')
                 if self.tesseract_mode == 'samchon_bulk':
-                    layout = (layout, 'notes-v1')
+                    layout = (layout, 'notes-v2')
                 if self.tesseract_mode in ('jejucr', 'wondoohouse'):
-                    layout = (layout, 'card-v4')
+                    layout = (layout, 'card-v5' if self.tesseract_mode == 'jejucr' else 'card-v4')
             digest = hashlib.sha256(repr(layout).encode())
             digest.update(image)
             key = self.cache / digest.hexdigest()
@@ -384,6 +384,10 @@ class CupNoteImages:
             return None
         for line in specs:
             label, sep, value = line.replace(' ', '').partition(':')
+            if sep and label == '품종':
+                variety = self._jeju_variety(value)
+                if variety:
+                    fields['variety'] = variety
             if sep and label == '가공방식':
                 method = re.fullmatch(
                     r'(?:워시드|내추럴|허니)?[(]?((?:Anaerobic|Fully|Pulped)?(?:Washed|Natural|Honey))[)]?',
@@ -394,6 +398,18 @@ class CupNoteImages:
 
     # These layouts often produce plausible but incorrect Korean syllables.
     # Only publish complete cards with recognized vocabulary.
+    @staticmethod
+    def _jeju_variety(value):
+        # Reject species, processing terms and partial lists if any token is uncertain.
+        names = ('Caturra', 'Bourbon', 'Yellow Bourbon', 'Mundo Novo', 'Catuai', 'Pacas',
+                 'Typica', 'Heirloom Ethiopia Varieties', '74110', '74112', '74158',
+                 'Batian', 'Ruiru 11', 'SL28', 'SL34')
+        known = {name.replace(' ', '').lower(): name for name in names}
+        known['카투아이(catuai)'] = 'Catuai'
+        parts = [known.get(token.lower()) for token in value.split(',')]
+        if all(parts) and len(set(parts)) == len(parts):
+            return ', '.join(parts)
+
     _card_terms = frozenset((
         '견과류 카카오닙 흑설탕 오렌지 자두 당밀 맥아 곡물 카카오 갈색설탕 볶은땅콩 사과 땅콩 원당 청포도 '
         '헤이즐넛 건포도 스모키 밤의단맛 금귤 밀크초콜릿 허브 초콜릿 말린과일 다크초콜릿 조청 '
@@ -630,7 +646,13 @@ class CupNoteImages:
         readings = {''.join(read((75, 3730, 410, 3840), 'eng', scale, 60)).replace(' ', '')
                     for scale in (2, 3)}
         if len(readings) == 1:
-            codes = readings.pop().split('-')
+            value = readings.pop()
+            names = {'CATURRA': 'Caturra', 'BOURBON': 'Bourbon', 'REDCATUAI': 'Red Catuai',
+                     'TYPICA': 'Typica', 'CASTILLO': 'Castillo', 'S759': 'S759', 'RASUNA': 'Rasuna'}
+            parts = re.split('[&/]', value)
+            if all(part in names for part in parts):
+                result['variety'] = ', '.join(names[part] for part in parts)
+            codes = value.split('-')
             if all(re.fullmatch(r'(?:SL\d{2}|RUIRU11|BATIAN)', code) for code in codes):
                 result['variety'] = ', '.join(codes)
         return result

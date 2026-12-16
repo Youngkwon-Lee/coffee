@@ -52,6 +52,16 @@ class SelectorTests(unittest.TestCase):
             if expected is None:
                 self.assertEqual(fields['weight_options_g'], [200, 500])
 
+    def test_bulk_table_reads_wrapped_varieties(self):
+        from coffee_crawler.utils.cup_note_images import CupNoteImages
+        from PIL import Image
+        reader = CupNoteImages(None, None)
+        with patch('coffee_crawler.utils.cup_note_images._read_tesseract_lines',
+                   side_effect=[['산지 프로세싱', '과테말라 워시드', '품종 고도'],
+                                ['CATURRA &', 'BOURBON'], ['CATURRA & BOURBON']]):
+            self.assertEqual(reader._samchon_table(Image.new('L', (900, 7350))),
+                             {'process': '워시드', 'variety': 'Caturra, Bourbon'})
+
     def test_bulk_table_requires_matching_codes_and_headers(self):
         from coffee_crawler.utils.cup_note_images import CupNoteImages
         from PIL import Image

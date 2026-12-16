@@ -26,6 +26,31 @@ class RecoveryTests(unittest.TestCase):
         reader._panel.return_value = ['품종 Bourbon', '가공 방식 Washed']
         self.assertEqual(reader._supplement_card(image), {})
 
+    def test_origin_specs_require_product_panels(self):
+        cases = [
+            ('beanbrothers', '<div class="detail_view"><div class="txt">FACT SHEET'
+             '<p><span>가공:</span>워시드</p><p>\u202d품종: 74158</p></div></div>',
+             dict(process='워시드', variety='74158')),
+            ('ulurucoffee', '<div class="product_detail_contents"><section>'
+             '<div class="in_cont_box_tit">INFO</div>품종 : Typica<br>가공방법 : Washed</section></div>',
+             dict(process='Washed', variety='Typica')),
+            ('sparrowcoffee', '<div id="prdDetail"><div id="detailArea"><p><strong>Variety</strong>'
+             'Mixed Heirloom</p></div></div>', dict(variety='Mixed Heirloom')),
+            ('coffeemontage', '<div class="detail_explain_box">품종<br>Variety<br>- 74110,<br>74112</div>',
+             dict(variety='74110, 74112')),
+            ('fritz', '<div id="prdDscp">품종 Variety<br>: 에티오피아 자생종 Heirloom</div>',
+             dict(variety='에티오피아 자생종 Heirloom')),
+            ('beanbrothers', '<p>품종: Bourbon</p><div class="txt">FACT SHEET</div>', {}),
+        ]
+        for shop, html, expected in cases:
+            with self.subTest(shop=shop):
+                self.assertEqual(labeled_details(BeautifulSoup(html, 'html.parser'), shop, ''), expected)
+
+    def test_cultivar_ocr_drops_uncertain_lists(self):
+        self.assertEqual(CupNoteImages._jeju_variety('Caturra,YellowBourbon'), 'Caturra, Yellow Bourbon')
+        self.assertIsNone(CupNoteImages._jeju_variety('Ruirul1,SL28'))
+        self.assertIsNone(CupNoteImages._jeju_variety('Natural'))
+
     def test_explicit_seller_labels(self):
         cases = [
             ('anthracite', '<div class="goods_summary">품종 : Bourbon<br>가공방식 : Washed<br>중량 : 200g</div>',
