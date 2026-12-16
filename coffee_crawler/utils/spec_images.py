@@ -132,11 +132,13 @@ def read_panel(shop, image, panel):
             method = 'Decaf'
     elif shop == 'ikongcoffee' and w == 1280 and h in (5100, 5260, 5700):
         dy = h - 5260
-        labels = ''.join(read((64, 1880+dy, 252, 2600+dy), 'kor')).replace(' ', '')
-        if '품종:가공:' not in labels:
+        # The thin Korean row labels split differently with the runner's language
+        # pack. Anchor the fixed single-origin layout and corroborate both cells.
+        if read((65, 2010+dy, 485, 2150+dy), scale=1) != ['About']:
             return {}
-        values = read((250, 2365+dy, 800, 2525+dy))
-        if len(values) == 2:
+        box = (250, 2365+dy, 800, 2525+dy)
+        values = read(box)
+        if len(values) == 2 and values == read(box, scale=3):
             variety = _variety(values[0])
             if values[1] in ('Washed', 'Natural', 'Sundried', 'Honey', 'Fully Washed'):
                 method = values[1]

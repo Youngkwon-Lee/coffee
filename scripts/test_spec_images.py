@@ -40,8 +40,17 @@ class SpecImagesTest(unittest.TestCase):
 
     def test_unknown_values_do_not_pollute_fields(self):
         image = Mock(size=(1280, 5260))
-        reader = Mock(side_effect=[['품 종 :', '가 공 :'], ['Cattura', 'Washed']])
+        reader = Mock(side_effect=[['About'], ['Cattura', 'Washed'], ['Cattura', 'Washed']])
         self.assertEqual(read_panel('ikongcoffee', image, reader), {'process': 'Washed'})
+
+    def test_ikong_requires_two_matching_cells(self):
+        image = Mock(size=(1280, 5100))
+        header = ['About']
+        values = ['SL28, SL34, Ruiru 11', 'Washed']
+        for reads in [[['Recipe']], [header, values, ['SL28', 'Washed']]]:
+            self.assertEqual(read_panel('ikongcoffee', image, Mock(side_effect=reads)), {})
+        self.assertEqual(read_panel('ikongcoffee', image, Mock(side_effect=[header, values, values])),
+                         dict(variety=values[0], process='Washed'))
 
     def test_table_requires_heading(self):
         self.assertEqual(read_panel('latincoffee', Mock(size=(1920, 1548)), Mock(return_value=['배송'])), {})
