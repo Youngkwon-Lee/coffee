@@ -18,6 +18,7 @@ from urllib.parse import urljoin, urlparse
 from coffee_crawler.crawlers.base_crawler import BaseCrawler
 from coffee_crawler.models.bean import Bean, parse_price_krw
 from coffee_crawler.utils.bonanza import product_number
+from coffee_crawler.utils.missing_details import fill_missing, labeled_details, missing
 from coffee_crawler.utils.product_specs import product_specs, title_weight
 from coffee_crawler.utils.cup_note_images import CupNoteImages
 
@@ -508,6 +509,8 @@ class HtmlCrawler(BaseCrawler):
                 elif image_selector:
                     image_fields = self._read_image_flavor_notes(soup, product_url, image_selector)
                     details = {**image_fields, **details}
+            if specs and missing(details):
+                fill_missing(details, labeled_details(soup, self.cafe_id, ''))
             if specs and details.get('process'):
                 details['processing'] = details['process']
             if (specs or (read_flavors and (text_selector or image_selector))) and not self.selectors.get('fetch_product_detail'):

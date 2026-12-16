@@ -201,7 +201,7 @@ class CupNoteImages:
             key = self.cache / digest.hexdigest()
             try:
                 cached = key.read_text(encoding='utf-8')
-                if self.tesseract_mode in ('elcafe_table', 'lowkey_details', 'bunker', 'coffee304_table', 'samchon_bulk', 'waveon', 'jejucr', 'wondoohouse') and cached.startswith('{'):
+                if self.tesseract_mode in ('biroso', 'coffeebunker', 'hocuspocus', 'elcafe_table', 'lowkey_details', 'bunker', 'coffee304_table', 'samchon_bulk', 'waveon', 'jejucr', 'wondoohouse') and cached.startswith('{'):
                     return json.loads(cached)
                 return _clean_note_values(cached)
             except OSError:
@@ -231,6 +231,12 @@ class CupNoteImages:
                         reader = self._wondoo_card
                     self.remaining -= 1
                     fields = reader(source)
+                    if fields:
+                        self._save(key, json.dumps(fields, ensure_ascii=False))
+                    return fields
+                if self.tesseract_mode in ('biroso', 'coffeebunker', 'hocuspocus'):
+                    self.remaining -= 1
+                    fields = self._supplement_card(source)
                     if fields:
                         self._save(key, json.dumps(fields, ensure_ascii=False))
                     return fields
@@ -413,6 +419,39 @@ class CupNoteImages:
         method = re.fullmatch('프로세싱(워시드|내추럴|허니|웻훌링|워터디카페인)', panel)
         if method:
             fields['process'] = method[1]
+        return fields
+
+    def _supplement_card(self, image):
+        w, h = image.size
+        fields = {}
+        if self.tesseract_mode == 'biroso' and w == 860 and h in (1567, 1608):
+            lines = self._panel(image, (50, 659, 329, 770), 'eng') or []
+            if lines[:1] == ['Taste Note'] and len(lines) == 3:
+                notes = _clean_note_values(', '.join(line.rstrip(',') for line in lines[1:]))
+                if notes and 'Chestrnut' not in notes:
+                    fields['flavor_notes'] = notes
+        elif self.tesseract_mode == 'coffeebunker' and (w, h) == (1000, 1082):
+            method = ''.join(self._panel(image, (266, 598, 490, 650), 'eng', mode='7') or []).strip('| ')
+            if method in ('Washed', 'Natural', 'Honey'):
+                fields['process'] = method
+            notes = self._panel(image, (521, 794, 941, 851), 'kor', gap=35) or []
+            if (len(notes) == 3 and all(re.fullmatch('[가-힣]{2,8}', x) for x in notes)
+                    and notes == self._panel(image, (521, 794, 941, 851), 'kor', scale=3, gap=35)):
+                fields['flavor_notes'] = ', '.join(notes)
+        elif self.tesseract_mode == 'hocuspocus' and 850 <= w <= 865 and 1500 <= h <= 1750:
+            lines = self._panel(image, (120, int(h*.57), 745, int(h*.86)), 'eng') or []
+            for i, line in enumerate(lines):
+                if line.startswith('Roasting Point ') and i+1 < len(lines):
+                    value = lines[i+1]
+                    if value.endswith(',') and i+2 < len(lines):
+                        value += ' ' + lines[i+2]
+                    notes = _clean_note_values(value)
+                    if notes:
+                        fields['flavor_notes'] = notes
+                if line.startswith('Processing ') and re.fullmatch('[A-Za-z ]{3,42}', line[11:]):
+                    fields['process'] = line[11:]
+                if line.startswith('Variety ') and re.fullmatch('[A-Za-z0-9, ]{3,50}', line[8:]):
+                    fields['variety'] = line[8:]
         return fields
 
     def _elcafe_table(self, image):

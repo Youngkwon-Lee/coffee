@@ -1,0 +1,142 @@
+"""Conservative second pass over seller detail pages. Never infer process from origin."""
+import re
+from urllib.parse import urljoin, urlparse
+
+from .product_specs import grams
+
+
+def missing(row):
+    return not ((row.get('weight_g') or row.get('weight_options_g')) and row.get('variety')
+                and (row.get('process') or row.get('processing')) and row.get('flavor_notes'))
+
+
+def fill_missing(row, candidates):
+    for key in ('variety', 'flavor_notes', 'process'):
+        if row.get(key) or not candidates.get(key):
+            continue
+        if key == 'process':
+            if row.get('processing'):
+                continue
+            row['processing'] = candidates[key]
+        if key == 'flavor_notes' and candidates.get('flavor_notes_image'):
+            row['flavor_notes_image'] = candidates['flavor_notes_image']
+        row[key] = candidates[key]
+    if not (row.get('weight_g') or row.get('weight_options_g')):
+        for key in ('weight_g', 'weight_options_g'):
+            if candidates.get(key):
+                row[key] = candidates[key]
+                break
+
+
+def _bonanza(soup):
+    fields = {}
+    lines = [p.get_text(' ', strip=True) for p in soup.select('.goods_summary p')]
+    lines = [line for line in lines if line]
+    for i, line in enumerate(lines):
+        if not re.match(r'^Origin\s*\|', line) or 'Process' not in line:
+            continue
+        values = re.split(r'\b(Origin|Region|Varietal|Process|Note)\s*\|\s*', line)
+        spec = dict(zip(values[1::2], values[2::2]))
+        for label, field in [('Varietal', 'variety'), ('Process', 'process'), ('Note', 'flavor_notes')]:
+            value = spec.get(label, '').strip()
+            if 1 < len(value) <= 100:
+                fields[field] = value.replace(' | ', ' + ')
+        if i and 'flavor_notes' not in fields:
+            note = re.sub(r'^.*?\d+\s*k?g\s+', '', lines[i-1], flags=re.I)
+            note = note.removeprefix('보난자커피 스테디 셀러.').strip()
+            if ',' in note and len(note) <= 100 and not re.search('배송|주문|공지|할인', note):
+                fields['flavor_notes'] = note
+        break
+    return fields
+
+
+def labeled_details(soup, shop, name):
+    fields = _bonanza(soup) if shop == 'bonanza' else {}
+    sizes = set()
+    for row in soup.select('.xans-product-option tr, .xans-product-detaildesign tr'):
+        th, td = row.select_one('th'), row.select_one('td')
+        if not th or not td:
+            continue
+        label = ''.join(th.stripped_strings).replace(' ', '').strip('=：:')
+        text = td.get_text(' ', strip=True)
+        if label in ('용량', '용량선택', '중량', '무게'):
+            for option in td.select('option, li') or [td]:
+                weight = grams(option.get_text(' ', strip=True).split('(')[0].strip())
+                if weight:
+                    sizes.add(weight)
+        key = {'품종': 'variety', '가공법': 'process', '가공방식': 'process',
+               '컵노트': 'flavor_notes', '향미': 'flavor_notes'}.get(label)
+        if key and 1 < len(text) <= 120 and not re.search('상세|참조|참고|선택|미정|없음', text):
+            fields.setdefault(key, text)
+    if len(sizes) == 1:
+        fields['weight_g'] = sizes.pop()
+    elif sizes:
+        fields['weight_options_g'] = sorted(sizes)
+    if shop == 'biroso':
+        pack = re.search(r'(\d+)kg\s*\((\d+)kg\s*[xX×]\s*(\d+)개\)', name)
+        if pack and int(pack[1]) == int(pack[2]) * int(pack[3]):
+            fields['weight_g'] = int(pack[1]) * 1000
+    return fields
+
+
+def detail_card(soup, shop, link, name):
+    if shop == 'hocuspocus':
+        panel = soup.select_one('template#prodDetailPC')
+        images = panel.select('img[src]') if panel else []
+        index = 2 if '미스토라' in name else 1
+    elif shop in ('biroso', 'coffeebunker'):
+        images = soup.select('#prdDetail img[ec-data-src], #prdDetail img[src]:not([src=""])')
+        index = 0 if shop == 'biroso' else 1
+        if shop == 'coffeebunker' and '싱글오리진' in name:
+            return None
+    else:
+        return None
+    if len(images) <= index:
+        return None
+    image = images[index]
+    url = urljoin(link, image.get('ec-data-src') or image.get('src'))
+    target = urlparse(url)
+    if target.scheme != 'https':
+        return None
+    if shop == 'hocuspocus':
+        if target.netloc == 'cdn.imweb.me' and target.path.startswith('/upload/S202009246272f6fe60568/'):
+            return url
+    elif target.netloc == urlparse(link).netloc:
+        return url
+
+
+def recover(rows, cafes, fetch, reader_for, logger):
+    """Use only configured storefronts. A failed extra read must not drop a listing."""
+    seen = set()
+    for row in rows:
+        if not missing(row):
+            continue
+        shop = row.get('cafe_id')
+        config = cafes.get(shop, {})
+        selectors = config.get('selectors', {})
+        if config.get('type') != 'html' or not config.get('active'):
+            continue
+        # Sites that already fetch detail HTML get this pass in HtmlCrawler.
+        if selectors.get('product_specs') or selectors.get('fetch_product_detail'):
+            continue
+        link = row.get('link') or row.get('url', '')
+        try:
+            target = urlparse(link)
+            if target.scheme != 'https' or target.netloc != urlparse(config['url']).netloc:
+                continue
+            if link in seen:
+                continue
+            seen.add(link)
+            soup = fetch(link)
+            if soup is None:
+                continue
+            fill_missing(row, labeled_details(soup, shop, row['name']))
+            if not missing(row):
+                continue
+            image = detail_card(soup, shop, link, row['name'])
+            if image:
+                result = reader_for(shop).read(image, link)
+                if isinstance(result, dict):
+                    fill_missing(row, {**result, 'flavor_notes_image': image})
+        except Exception as exc:
+            logger.warning('Supplement skipped for %s (%s)', shop, type(exc).__name__)

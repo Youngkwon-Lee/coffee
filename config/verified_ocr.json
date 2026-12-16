@@ -1,6 +1,6 @@
 {
-  "document": "crawler_reviews/verified_ocr_v7",
-  "sha256": "17fcd639508c9a2f047c44b978ac30bb88d5529f4914e8c1775e46c00fd73939",
+  "document": "crawler_reviews/verified_ocr_v8",
+  "sha256": "0738dfafcd251dd3aaad371687e2f109a7126bfc45228e78af69289eccbf5317",
   "brands": [
     "원두집",
     "제주커피로스테리아",
@@ -18,7 +18,12 @@
     "엘카페커피로스터스",
     "가치커피",
     "커피명가",
-    "헤베커피"
+    "헤베커피",
+    "보난자",
+    "비로소커피",
+    "호커스포커스 로스터스",
+    "커피벙커",
+    "아이언크로스커피"
   ],
   "fields": [
     "flavor_notes",

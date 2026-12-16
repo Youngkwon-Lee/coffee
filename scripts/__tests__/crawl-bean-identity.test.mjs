@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
-import { applyCrawlBeanWrites, crawlBeanWrites } from '../lib/crawl-bean-identity.mjs';
+import { applyCrawlBeanWrites, crawlBeanWrites, writeReviewedCatalog } from '../lib/crawl-bean-identity.mjs';
 
 const product = { brand: '보난자', name: '보난자 블렌드 250g', link: 'https://bonanzacoffee.kr/53/?idx=496' };
 const legacyId = '0e51455ac1234567';
@@ -78,14 +78,14 @@ test('catalog apply restores a legacy ID after a product leaves the public list'
   const publicDocs = () => [...docs.entries()].filter(([key]) => key.startsWith('beans/'))
     .map(([key, data]) => ({ id: key.slice(6), data: () => data }));
 
-  await applyCrawlBeanWrites(db, [companion], publicDocs());
+  await writeReviewedCatalog(db, [companion], publicDocs());
   assert.deepEqual(commits[0].slice(0, 2), [
     ['bonanza_product_ids/496', { bean_id: legacyId }], ['beans/' + legacyId],
   ]);
   assert.equal(docs.has('beans/' + legacyId), false);
 
-  await applyCrawlBeanWrites(db, [companion], publicDocs());
-  await applyCrawlBeanWrites(db, [{ ...product, name: 'Restocked' }, companion], publicDocs());
+  await writeReviewedCatalog(db, [companion], publicDocs());
+  await writeReviewedCatalog(db, [{ ...product, name: 'Restocked' }, companion], publicDocs());
   assert.equal(docs.get('beans/' + legacyId).name, 'Restocked');
   assert.equal(docs.has('beans/' + digest('bonanza:496')), false);
 });
@@ -142,4 +142,14 @@ test('catalog gaps count new blanks separately from lost fields on unchanged pro
   const [withOptions, empty] = mergeReviewedRows([current, product], [review]);
   assert.equal(withOptions.weight_g, undefined);
   assert.equal(empty.weight_g, 300);
+});
+
+test('review queue prioritizes losses, ignores complete rows and isolates renamed products', async () => {
+  const { reviewQueue } = await import('../lib/crawl-bean-identity.mjs');
+  const old = { ...product, weight_g: 200, variety: 'SL28', process: 'Washed', flavor_notes: 'Apple' };
+  const queue = reviewQueue([{ ...product, name: 'new' }, old, { ...old, process: null }], [old]);
+  assert.equal(queue.length, 2);
+  assert.deepEqual(queue[0].lost, ['process']);
+  assert.equal(queue[1].isNew, true);
+  assert.deepEqual(queue[1].lost, []);
 });

@@ -72,7 +72,7 @@ jobs:
     
     # Optional OCR engine. Use Ubuntu packages in the runner temp directory without sudo.
     - name: Prepare Tesseract for detail-image cup notes
-      if: ${{ !inputs.test_mode && (env.SPECIFIC_CAFE == '' || env.SPECIFIC_CAFE == 'lowkey' || env.SPECIFIC_CAFE == 'wondoohouse' || env.SPECIFIC_CAFE == 'jejucr' || env.SPECIFIC_CAFE == 'coffee304' || env.SPECIFIC_CAFE == 'thesamchon' || env.SPECIFIC_CAFE == 'waveon' || env.SPECIFIC_CAFE == 'bunkercompany' || env.SPECIFIC_CAFE == 'elcafe') }}
+      if: ${{ !inputs.test_mode && (env.SPECIFIC_CAFE == '' || env.SPECIFIC_CAFE == 'lowkey' || env.SPECIFIC_CAFE == 'wondoohouse' || env.SPECIFIC_CAFE == 'jejucr' || env.SPECIFIC_CAFE == 'coffee304' || env.SPECIFIC_CAFE == 'thesamchon' || env.SPECIFIC_CAFE == 'waveon' || env.SPECIFIC_CAFE == 'bunkercompany' || env.SPECIFIC_CAFE == 'elcafe' || env.SPECIFIC_CAFE == 'biroso' || env.SPECIFIC_CAFE == 'coffeebunker' || env.SPECIFIC_CAFE == 'hocuspocus') }}
       continue-on-error: true
       run: |
         root=$(mktemp -d "$RUNNER_TEMP/coffee-tesseract.XXXXXXXX")
@@ -145,6 +145,10 @@ jobs:
           fi
         fi
         python scripts/run_crawler.py "${args[@]}" --dry-run --output "$CRAWL_OUTPUT"
+
+    - name: Recover missing product details
+      if: env.APPLY_CRAWL == 'true'
+      run: python scripts/enrich_missing.py "$CRAWL_OUTPUT"
 
     # 일부 카페가 실패해도 나머지 정상 데이터는 반영해야 한다. 여기서 job을 끊으면
     # 멀쩡한 로스터리 10곳까지 갱신이 멈춰 오히려 데이터가 더 낡는다.
