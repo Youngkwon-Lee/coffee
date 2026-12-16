@@ -30,6 +30,8 @@ def main(path):
     def fetch(link):
         if time.monotonic() >= deadline:
             return None
+        if link.startswith('https://centercoffee.co.kr/67/'):
+            link = link.replace('https://centercoffee.co.kr/', 'https://www.centercoffee.co.kr/', 1)
         time.sleep(0.5)
         with requests.get(link, headers={'User-Agent': 'Mozilla/5.0'}, timeout=(4, 7),
                           allow_redirects=False, stream=True) as response:
