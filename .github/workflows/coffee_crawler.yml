@@ -72,7 +72,7 @@ jobs:
     
     # Optional OCR engine. Use Ubuntu packages in the runner temp directory without sudo.
     - name: Prepare Tesseract for detail-image cup notes
-      if: ${{ !inputs.test_mode && (env.SPECIFIC_CAFE == '' || env.SPECIFIC_CAFE == 'lowkey' || env.SPECIFIC_CAFE == 'wondoohouse' || env.SPECIFIC_CAFE == 'jejucr' || env.SPECIFIC_CAFE == 'coffee304' || env.SPECIFIC_CAFE == 'thesamchon' || env.SPECIFIC_CAFE == 'waveon' || env.SPECIFIC_CAFE == 'bunkercompany' || env.SPECIFIC_CAFE == 'elcafe' || env.SPECIFIC_CAFE == 'biroso' || env.SPECIFIC_CAFE == 'coffeebunker' || env.SPECIFIC_CAFE == 'hocuspocus') }}
+      if: ${{ !inputs.test_mode && (env.SPECIFIC_CAFE == '' || env.SPECIFIC_CAFE == 'lowkey' || env.SPECIFIC_CAFE == 'wondoohouse' || env.SPECIFIC_CAFE == 'jejucr' || env.SPECIFIC_CAFE == 'coffee304' || env.SPECIFIC_CAFE == 'thesamchon' || env.SPECIFIC_CAFE == 'waveon' || env.SPECIFIC_CAFE == 'bunkercompany' || env.SPECIFIC_CAFE == 'elcafe' || env.SPECIFIC_CAFE == 'biroso' || env.SPECIFIC_CAFE == 'coffeebunker' || env.SPECIFIC_CAFE == 'hocuspocus' || env.SPECIFIC_CAFE == 'lazimcoffee') }}
       continue-on-error: true
       run: |
         root=$(mktemp -d "$RUNNER_TEMP/coffee-tesseract.XXXXXXXX")
