@@ -455,7 +455,7 @@ private struct SavedView: View {
                         }
                     }
                 } footer: {
-                    Text("보관한 원두의 가격이 내려가거나 다시 판매되면 이 iPhone에 알려 드려요. 로스터리 정보는 하루 한 번 수집하고, 확인 시각은 iOS가 정해서 알림이 늦을 수 있어요.")
+                    Text("추적 조건에 맞는 새 원두가 나오거나 보관한 원두의 가격이 내려가거나 재판매되면 이 iPhone에 알려 드려요. 로스터리 정보는 하루 한 번 수집하고, 확인 시각은 iOS가 정해서 알림이 늦을 수 있어요.")
                 }
                 if store.saved.isEmpty {
                     ContentUnavailableView("보관한 원두가 없어요", systemImage: "bookmark",

@@ -63,11 +63,15 @@ enum CoffeeVocabulary {
 
     static let processes: [(name: String, aliases: [String])] = [
         ("워시드", ["washed", "수세식"]), ("내추럴", ["natural", "내츄럴", "건식"]),
-        ("허니", ["honey"]), ("무산소 발효", ["anaerobic", "애너로빅", "무산소"]),
+        ("허니", ["honey"]), ("무산소 발효", ["anaerobic", "애너로빅", "언에어로빅", "무산소"]),
     ]
 
     static func origin(in text: String) -> String? { match(text, in: origins) }
     static func process(in text: String) -> String? { match(text, in: processes) }
+
+    static func isAnaerobic(_ text: String) -> Bool {
+        match(text, in: processes.filter { $0.name == "무산소 발효" }) != nil
+    }
 
     private static func match(_ text: String, in table: [(name: String, aliases: [String])]) -> String? {
         let lowered = text.lowercased()
