@@ -69,20 +69,18 @@ final class CoffeeStore {
         guard !watches.isEmpty, BeanAlerts.isEnabled else { return }
         var fresh = [String: Bean]()
         var pending = [UUID: Set<String>]()
-        let seen = watches.reduce(into: Set<String>()) { $0.formUnion($1.seen) }
         for watch in watches {
             for bean in matches(watch.query) where !watch.seen.contains(bean.id) {
                 pending[watch.id, default: []].insert(bean.id)
-                if !seen.contains(bean.id) { fresh[bean.id] = bean }
+                // Keyed by bean, so one that matches several watches is announced once per refresh.
+                fresh[bean.id] = bean
             }
         }
-        guard !pending.isEmpty else { return }
-        if !fresh.isEmpty {
-            let batch = fresh.values.sorted { $0.id < $1.id }
-            guard await BeanAlerts.notifyMatches(batch), !watches.isEmpty else { return }
-            recentWatchIDs = batch.map(\.id)
-            defaults.set(recentWatchIDs, forKey: Self.recentKey)
-        }
+        guard !fresh.isEmpty else { return }
+        let batch = fresh.values.sorted { $0.id < $1.id }
+        guard await BeanAlerts.notifyMatches(batch), !watches.isEmpty else { return }
+        recentWatchIDs = batch.map(\.id)
+        defaults.set(recentWatchIDs, forKey: Self.recentKey)
         for index in watches.indices {
             let id = watches[index].id
             if let ids = pending[id] { watches[index].seen.formUnion(ids) }
