@@ -236,6 +236,8 @@ cafes:
     encoding: "utf-8"
     page_delay: 3
     selectors:
+      product_specs: true
+      skip_product_marker: '.sct-name:-soup-contains("스카프")'
       # 2026-08: 사이트 개편으로 .sct_li가 사라져 23일간 0건이었다.
       # .sct-item 자체가 <a>라 product_link는 항목 자신을 쓴다(빈 값 = self).
       product_list_container: ".sct-grid"
@@ -248,9 +250,8 @@ cafes:
       next_page: ".pagination .page-link"
       product_flavor_notes: ".pcl-item-explan"
       product_cup_note_images: '.pcl-item-explan img[src*="/data/editor/"]'
-      product_cup_note_name_pattern: '(?i)(?:에[티디]오피아|\bethiopia\b).*(?:(?<!세미)\s워시드|\swashed\b)'
-      product_cup_note_crop: [0.03, 0.755, 0.98, 0.817]
-      product_cup_note_tesseract_mode: english_panel
+      product_cup_note_name_pattern: '(?i)(워시드|내추럴|washed|natural|커핑 백반)'
+      product_cup_note_tesseract_mode: lowkey_details
 
   bonanza:
     label: "보난자"
