@@ -125,3 +125,9 @@ test('missing or corrupt reviews stop writes before a batch can delete products'
     await assert.rejects(applyCrawlBeanWrites(db, [{ brand: '원두집' }], []), /verified coffee/);
   }
 });
+
+test('reviewed variety replaces region guesses and old holds leave variety alone', () => {
+  const item = { ...product, variety: '시다모' };
+  assert.equal(mergeReviewedRows([item], [{ ...product, variety: '74110' }])[0].variety, '74110');
+  assert.equal(mergeReviewedRows([item], [{ ...product, hold: true }])[0].variety, item.variety);
+});

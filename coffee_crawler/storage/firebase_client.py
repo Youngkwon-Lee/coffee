@@ -96,9 +96,11 @@ class FirebaseClient:
         product = bean.copy()
         product.pop('flavor_notes_image_pending', None)
         for field in REVIEW['fields']:
-            if review[field]:
+            if field == 'variety' and field not in review:
+                continue
+            if review.get(field):
                 product[field] = review[field]
-            elif review['hold'] or (field == 'processing' and review['process']):
+            elif review['hold'] or (field == 'processing' and review.get('process')):
                 product.pop(field, None)
         return product
 

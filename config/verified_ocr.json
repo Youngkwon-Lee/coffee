@@ -1,18 +1,22 @@
 {
-  "document": "crawler_reviews/verified_ocr_v4",
-  "sha256": "eeb6474bd8058179ded96528b70c5aff09bd9951d9bc35290797ecea75487b44",
+  "document": "crawler_reviews/verified_ocr_v5",
+  "sha256": "216a20423ec1e9bed532cbcf2ea7817ab0fb123232902fd771de816a7519e92f",
   "brands": [
     "원두집",
     "제주커피로스테리아",
     "더삼촌 커피팩토리",
     "웨이브온커피",
     "바바라코코",
-    "벙커컴퍼니"
+    "벙커컴퍼니",
+    "커피플레이스",
+    "샘트리커피",
+    "커피리브레"
   ],
   "fields": [
     "flavor_notes",
     "flavor_notes_image",
     "process",
-    "processing"
+    "processing",
+    "variety"
   ]
 }

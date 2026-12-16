@@ -24,6 +24,7 @@ export function mergeReviewedRows(rows, records) {
     const next = { ...row };
     delete next.flavor_notes_image_pending;
     for (const field of config.fields) {
+      if (field === 'variety' && !(field in review)) continue;
       if (review[field]) next[field] = review[field];
       else if (review.hold || (field === 'processing' && review.process)) delete next[field];
     }
