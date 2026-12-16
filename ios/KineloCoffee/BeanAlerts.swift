@@ -70,6 +70,21 @@ enum BeanAlerts {
                                                     content: summary, trigger: nil))
     }
 
+    static func notifyMatches(_ beans: [Bean]) async -> Bool {
+        guard let first = beans.first, await canNotify(), isEnabled else { return false }
+        let content = UNMutableNotificationContent()
+        content.title = "추적 조건에 맞는 원두가 \(beans.count)개 나왔어요"
+        let extra = beans.count > 1 ? " 외 \(beans.count - 1)개" : ""
+        content.body = "\(first.brand) \(first.name) · ₩\(first.price.formatted())\(extra) · 홈에서 ‘추적 목록’을 확인하세요."
+        content.sound = .default
+        content.threadIdentifier = "coffee-watches"
+        do {
+            try await UNUserNotificationCenter.current().add(
+                UNNotificationRequest(identifier: "watch-\(UUID())", content: content, trigger: nil))
+            return true
+        } catch { return false }
+    }
+
     static let maxAlerts = 5
 
     static func summaryContent(for changes: [BeanChange]) -> UNMutableNotificationContent {

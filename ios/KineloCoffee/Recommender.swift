@@ -56,7 +56,7 @@ struct TasteProfile {
 }
 
 /// Filters read from a chat message, such as "2만원 이하 에티오피아 내추럴".
-struct BeanQuery: Equatable {
+struct BeanQuery: Equatable, Codable {
     var categories: Set<BeanCategory> = []
     var origin: String?
     var process: String?
@@ -80,6 +80,9 @@ struct BeanQuery: Equatable {
         if compact.contains("비싼") { categories.remove(.value) }
         origin = CoffeeVocabulary.origin(in: lowered)
         process = CoffeeVocabulary.process(in: lowered)
+        if let base = process, base != "무산소 발효", CoffeeVocabulary.isAnaerobic(lowered) {
+            process = "무산소 " + base
+        }
         brand = brands.filter { compact.contains($0.lowercased().replacingOccurrences(of: " ", with: "")) }
             .max { $0.count < $1.count }
         maxPrice = Self.price(in: compact)
@@ -96,15 +99,27 @@ struct BeanQuery: Equatable {
 
     func matches(_ bean: Bean, valueLimit: Int?) -> Bool {
         (origin == nil || bean.origin == origin)
-        && (process == nil || bean.process == process)
+        && matchesProcess(bean)
         && (brand == nil || bean.brand == brand)
         && (maxPrice == nil || bean.price <= maxPrice!)
         && categories.allSatisfy { $0.matches(bean, valueLimit: valueLimit) }
     }
 
+    private func matchesProcess(_ bean: Bean) -> Bool {
+        guard let process else { return true }
+        if process.hasPrefix("무산소 ") {
+            guard bean.process == "무산소 발효" || CoffeeVocabulary.isAnaerobic(bean.name) else { return false }
+            if process == "무산소 발효" { return true }
+            let base = String(process.dropFirst("무산소 ".count))
+            return bean.process == base || CoffeeVocabulary.process(in: bean.name) == base
+        }
+        return bean.process == process
+    }
+
     private static func price(in text: String) -> Int? {
         if let range = text.range(of: #"(\d+(?:\.\d+)?)만(?:원)?"#, options: .regularExpression),
            let value = Double(text[range].filter { $0.isNumber || $0 == "." }) {
+            guard value > 0, value <= 100_000 else { return nil }
             return Int(value * 10_000)
         }
         if let range = text.range(of: #"(\d{1,3}(?:,\d{3})+|\d{4,6})원"#, options: .regularExpression) {

@@ -12,6 +12,9 @@ struct CoffeeLog: Identifiable, Codable, Hashable {
     var rating: Int
     var brew: BrewMethod
     var note: String
+    var bagID: UUID?
+    var dose: Int?
+    var recipe: String?
 
     init(date: Date = .now, bean: Bean? = nil, name: String = "", brand: String? = nil,
          rating: Int = 4, brew: BrewMethod = .handDrip, note: String = "") {
@@ -41,4 +44,32 @@ enum BrewMethod: String, CaseIterable, Codable, Identifiable {
     case other = "기타"
 
     var id: String { rawValue }
+}
+
+struct CoffeeBag: Identifiable, Codable {
+    let id: UUID
+    let name: String
+    let brand: String
+    let grams: Int
+    let beanID: String?
+
+    func remaining(_ logs: [CoffeeLog]) -> Int {
+        max(0, grams - logs.filter { $0.bagID == id }.compactMap(\.dose).reduce(0, +))
+    }
+
+    // Require observations on two separate days before estimating a daily rate.
+    func daysLeft(_ logs: [CoffeeLog], now: Date = .now) -> Int? {
+        let left = remaining(logs)
+        if left == 0 { return 0 }
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        guard let start = calendar.date(byAdding: .day, value: -6, to: today) else { return nil }
+        let recent = logs.filter { $0.bagID == id && $0.date >= start && $0.date <= now }
+        guard let first = recent.map({ calendar.startOfDay(for: $0.date) }).min(),
+              recent.contains(where: { calendar.startOfDay(for: $0.date) > first }),
+              let span = calendar.dateComponents([.day], from: first, to: today).day else { return nil }
+        let used = recent.compactMap(\.dose).reduce(0, +)
+        guard used > 0 else { return nil }
+        return Int(ceil(Double(left * (span + 1)) / Double(used)))
+    }
 }
