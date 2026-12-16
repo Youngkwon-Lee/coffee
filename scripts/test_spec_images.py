@@ -1,0 +1,59 @@
+import logging
+import unittest
+from unittest.mock import Mock
+
+from bs4 import BeautifulSoup
+
+from coffee_crawler.utils.spec_images import candidates, read_panel
+from coffee_crawler.utils.missing_details import recover
+
+
+class SpecImagesTest(unittest.TestCase):
+    def setUp(self):
+        self.link = 'https://latincoffee.kr/shop_view/?idx=1'
+        self.prefix = 'https://cdn.imweb.me/upload/S2017042458fdb771a46cd/'
+        self.page = BeautifulSoup(f"""
+            <img src="{self.prefix}related.jpg">
+            <template id="prodDetailPC">
+              <img src="https://cdn.imweb.me/upload/other/card.png">
+              <img src="{self.prefix}notice.png">
+              <img data-src="{self.prefix}info.jpg">
+              <img src="{self.prefix}info.jpg">
+            </template>""", 'html.parser')
+
+    def test_template_deduplication_and_host(self):
+        self.assertEqual(candidates(self.page, 'latincoffee', self.link),
+                         [self.prefix+'notice.png', self.prefix+'info.jpg'])
+        self.assertEqual(candidates(self.page, 'other', self.link), [])
+
+    def test_continue_after_notice_and_preserve_method(self):
+        row = dict(cafe_id='latincoffee', name='example', link=self.link, processing='워시드')
+        reader = Mock()
+        reader.read.side_effect = [{}, {'process': 'Washed', 'variety': 'Typica'}]
+        shops = {'latincoffee': dict(type='html', active=True, url=self.link)}
+        report = []
+        recover([row], shops, lambda _: self.page, lambda _: reader, logging.getLogger(), report=report)
+        self.assertEqual(row['variety'], 'Typica')
+        self.assertEqual(row['processing'], '워시드')
+        self.assertNotIn('process', row)
+        self.assertEqual(report[-1]['image'], self.prefix+'info.jpg')
+
+    def test_unknown_values_do_not_pollute_fields(self):
+        image = Mock(size=(1280, 5260))
+        reader = Mock(side_effect=[['품 종 :', '가 공 :'], ['Cattura', 'Washed']])
+        self.assertEqual(read_panel('ikongcoffee', image, reader), {'process': 'Washed'})
+
+    def test_table_requires_heading(self):
+        self.assertEqual(read_panel('latincoffee', Mock(size=(1920, 1548)), Mock(return_value=['배송'])), {})
+
+    def test_all_components_required(self):
+        image = Mock(size=(1000, 10140))
+        lines = ['Brazil A Pulped Natural 60%', 'Variety Bourbon']
+        self.assertEqual(read_panel('centercoffee', image, Mock(return_value=lines)), {})
+        lines += ['Peru B Washed 40%', 'Variety Typica']
+        self.assertEqual(read_panel('centercoffee', image, Mock(return_value=lines)),
+                         dict(process='Pulped Natural + Washed', variety='Bourbon + Typica'))
+
+
+if __name__ == '__main__':
+    unittest.main()
