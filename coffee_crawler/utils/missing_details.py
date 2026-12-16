@@ -3,6 +3,7 @@ import re
 from urllib.parse import urljoin, urlparse
 
 from .product_specs import grams
+from .spec_images import SHOPS, candidates, discover
 
 
 def missing(row):
@@ -246,16 +247,19 @@ def detail_card(soup, shop, link, name):
         return url
 
 
-def recover(rows, cafes, fetch, reader_for, logger):
+def recover(rows, cafes, fetch, reader_for, logger, *, report=None, expired=lambda: False):
     """Use only configured storefronts. A failed extra read must not drop a listing."""
     seen = set()
+    pending = []
     for row in rows:
         if not missing(row):
             continue
         shop = row.get('cafe_id')
         config = cafes.get(shop, {})
         selectors = config.get('selectors', {})
-        if config.get('type') != 'html' or not config.get('active'):
+        if not config.get('active') or (config.get('type') != 'html' and shop != 'terarosa'):
+            continue
+        if shop == 'terarosa' and '디카페인' not in row['name']:
             continue
         # Sites that already fetch detail HTML get this pass in HtmlCrawler.
         if selectors.get('product_specs') or selectors.get('fetch_product_detail'):
@@ -272,6 +276,11 @@ def recover(rows, cafes, fetch, reader_for, logger):
             if soup is None:
                 continue
             fill_missing(row, labeled_details(soup, shop, row['name'], link))
+            if not (row.get('variety') and (row.get('process') or row.get('processing'))):
+                if shop in SHOPS:
+                    pending.append((row, shop, link, candidates(soup, shop, link)))
+                elif report is not None:
+                    report.append({'shop': shop, 'link': link, 'candidates': discover(soup, shop, link)[:12]})
             if shop == 'suan' and re.fullmatch('sellprice_[0-9]+', target.fragment):
                 code = target.fragment.split('_')[1]
                 detail = fetch(urljoin(link, '/blend_detail.html?prdcode=' + code))
@@ -291,3 +300,20 @@ def recover(rows, cafes, fetch, reader_for, logger):
                     fill_missing(row, {**result, 'flavor_notes_image': image})
         except Exception as exc:
             logger.warning('Supplement skipped for %s (%s)', shop, type(exc).__name__)
+
+    # Keep the existing HTML and cup-note pass ahead of this bounded extra work.
+    for row, shop, link, images in pending:
+        for url in images:
+            if expired():
+                return
+            try:
+                fields = reader_for('spec:' + shop).read(url, link)
+            except Exception as exc:
+                logger.warning('Spec image skipped for %s (%s)', shop, type(exc).__name__)
+                continue
+            if report is not None:
+                report.append({'shop': shop, 'link': link, 'image': url,
+                               'fields': fields if isinstance(fields, dict) else {}})
+            if isinstance(fields, dict) and fields:
+                fill_missing(row, fields)
+                break

@@ -49,7 +49,13 @@ def main(path):
 
     keys = ('weight_g', 'weight_options_g', 'variety', 'process', 'flavor_notes')
     before = [tuple(row.get(key) for key in keys) for row in rows]
-    recover(rows, cafes, fetch, reader_for, logger)
+    report = []
+    recover(rows, cafes, fetch, reader_for, logger, report=report,
+            expired=lambda: time.monotonic() >= deadline)
+    if report:
+        reports = ROOT / 'reports'
+        reports.mkdir(exist_ok=True)
+        (reports / 'spec-images.json').write_text(json.dumps(report, ensure_ascii=False), encoding='utf-8')
     changed = sum(old != tuple(row.get(key) for key in keys) for old, row in zip(before, rows))
     print(f'Automatic detail recovery added fields to {changed} of {len(rows)} listings')
     temp = path.with_suffix('.enriched.tmp')

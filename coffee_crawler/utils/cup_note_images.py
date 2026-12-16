@@ -12,6 +12,8 @@ from pathlib import Path
 
 import requests
 
+from .spec_images import read_panel
+
 
 LABEL = r'(?:cup\s*notes?|tasting\s*notes?|flavou?r(?:\s*notes?)?|컵\s*노트|테이스팅\s*노트|향미\s*노트)'
 FIELD = re.compile(
@@ -165,9 +167,10 @@ class CupNoteImages:
         self.caption_band = tuple(caption_band or ())
         self.caption_columns = tuple(tuple(column) for column in (caption_columns or ()))
         self.tesseract_mode = tesseract_mode
+        self.spec_shop = tesseract_mode[5:] if (tesseract_mode or '').startswith('spec:') else None
         default_root = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache')
         self.cache = Path(os.environ.get('COFFEE_CUP_NOTE_CACHE') or default_root / 'coffee-crawler') / CACHE_VERSION
-        self.remaining = {'samchon_bulk': 48, 'waveon': 24, 'jejucr': 48, 'wondoohouse': 56}.get(tesseract_mode, MAX_FRESH_OCR)
+        self.remaining = 48 if self.spec_shop else {'samchon_bulk': 48, 'waveon': 24, 'jejucr': 48, 'wondoohouse': 56}.get(tesseract_mode, MAX_FRESH_OCR)
 
     def read(self, image_url, product_url):
         """Return verified notes, an empty string for no notes, or None on a transient failure."""
@@ -203,6 +206,8 @@ class CupNoteImages:
             key = self.cache / digest.hexdigest()
             try:
                 cached = key.read_text(encoding='utf-8')
+                if self.spec_shop:
+                    return json.loads(cached)
                 if self.tesseract_mode in ('blackup', 'lazimcoffee', 'biroso', 'coffeebunker', 'hocuspocus', 'elcafe_table', 'lowkey_details', 'bunker', 'coffee304_table', 'samchon_bulk', 'waveon', 'jejucr', 'wondoohouse') and cached.startswith('{'):
                     return json.loads(cached)
                 return _clean_note_values(cached)
@@ -214,6 +219,14 @@ class CupNoteImages:
             from PIL import Image
             with Image.open(BytesIO(image)) as source:
                 width, height = source.size
+                if self.spec_shop:
+                    if width * height > 11_000_000:
+                        return {}
+                    self.remaining -= 1
+                    fields = read_panel(self.spec_shop, source, self._panel)
+                    if fields:
+                        self._save(key, json.dumps(fields, ensure_ascii=False))
+                    return fields
                 bulk = self.tesseract_mode == 'samchon_bulk'
                 if bulk and source.size != (900, 7350):
                     return ''
