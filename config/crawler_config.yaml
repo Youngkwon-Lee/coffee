@@ -207,7 +207,7 @@ cafes:
     # class="shopProductWrapper skeleton"인 자리표시자("제목","가격")만 있어
     # 크롤러가 전부 걸러냈다. 렌더링 후에는 30개가 정상적으로 나온다.
     type: "selenium"
-    exclude: ["Perfume Paper", "Instant Coffee"]
+    exclude: ["Perfume Paper", "Instant Coffee", "Shot Glass", "Glass Cup", "Shopper Bag", "Tamper", "Drip Bag"]
     url: "https://bunkercompany.co.kr/shop"
     schedule: "0 0 * * 1"
     active: true
