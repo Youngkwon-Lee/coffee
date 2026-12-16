@@ -68,6 +68,20 @@ class SpecImagesTest(unittest.TestCase):
                                  ['Caturra', 'Washed'], ['Bourbon', 'Washed']])
         self.assertEqual(read_panel('covice', Mock(size=(550, 877)), mock), {})
 
+    def test_region_cannot_be_used_as_a_cultivar(self):
+        image = Mock(size=(1000, 3661))
+        rows = ['지역 | Colombia', '고도 | 1600-1700m', '품종 | Castillo', '가공 | Natural']
+        self.assertEqual(read_panel('bunkercompany', image, Mock(return_value=rows)), {'variety': 'Castillo'})
+        self.assertEqual(read_panel('bunkercompany', image, Mock(return_value=rows[:2])), {})
+        other = [*rows[:2], '품종 | Colombia', rows[-1]]
+        self.assertEqual(read_panel('bunkercompany', image, Mock(side_effect=[rows, other])), {})
+
+    def test_deepblue_labeled_process_only(self):
+        image = Mock(size=(800, 6535))
+        panel = Mock(return_value=['가공방식 Process / 마운틴 워터 Mountain Water Process'])
+        self.assertEqual(read_panel('deepbluelake', image, panel), {'process': 'Mountain Water Process'})
+        self.assertEqual(read_panel('deepbluelake', image, Mock(return_value=['Mountain Water Process'])), {})
+
     def test_all_components_required(self):
         image = Mock(size=(1000, 10140))
         lines = ['Brazil A Pulped Natural 60%', 'Variety Bourbon']

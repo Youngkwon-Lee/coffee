@@ -5,7 +5,7 @@ from urllib.parse import urljoin, urlparse
 IMWEB = {'latincoffee': 'S2017042458fdb771a46cd', 'outrocoffee': 'S20250911bdafa6192c305',
          'centercoffee': 'S201712265a41b45332c4f'}
 SINGLE_CARD = '-'.join(word.encode().hex().upper() for word in ('상세페이지', '싱글'))
-SHOPS = {*IMWEB, 'werk', 'ikongcoffee', 'lazimcoffee', 'terarosa', 'covice'}
+SHOPS = {*IMWEB, 'werk', 'ikongcoffee', 'lazimcoffee', 'terarosa', 'covice', 'bunkercompany', 'deepbluelake'}
 
 
 def discover(soup, shop, link):
@@ -53,6 +53,8 @@ def candidates(soup, shop, link):
         if not item:
             return []
         prefix = urljoin(link, '/data/editor/goods/')
+    elif shop == 'bunkercompany':
+        prefix = 'https://contents.sixshop.com/thumbnails/uploadedFiles/50807/product/'
     elif shop == 'terarosa':
         prefix = 'https://m.terarosa.com/AttEdit/smart_editor/'
     elif shop in IMWEB:
@@ -63,6 +65,8 @@ def candidates(soup, shop, link):
     for url in discover(soup, shop, link):
         path = urlparse(url).path
         if '..' in path or not url.startswith(prefix):
+            continue
+        if shop == 'bunkercompany' and not re.fullmatch(r'image_\d+_1000[.]jpg', path.split('/')[-1]):
             continue
         if shop == 'covice' and not path.split('/')[-1].startswith('mobile_' + item[1] + '_'):
             continue
@@ -79,7 +83,8 @@ def candidates(soup, shop, link):
 
 def _variety(text):
     names = ('Typica', 'Caturra', 'Yellow Bourbon', 'Bourbon', 'Red Bourbon', 'SL28',
-             'SL34', 'Heirloom', 'Villa Sarchi', 'Sidra', 'Mundo Novo', 'Catuai', 'Amarelo', 'Colombia', 'Ruiru 11', 'Geisha', 'Colombia-Castillo')
+             'SL34', 'Heirloom', 'Villa Sarchi', 'Sidra', 'Mundo Novo', 'Catuai', 'Amarelo', 'Colombia', 'Castillo', 'Colombia Castillo',
+             '74158', '74112', '74110', 'Batian', 'Ruiru 11', 'Geisha', 'Colombia-Castillo')
     known = {v.lower().replace(' ', ''): v for v in names}
     values = [known.get(v.lower().replace(' ', '')) for v in text.split(',')]
     if all(values):
@@ -109,7 +114,30 @@ def read_panel(shop, image, panel):
         return panel(image, box, lang, scale=scale) or []
 
     variety = method = None
-    if shop == 'covice' and (w, h) == (550, 877):
+    if shop == 'bunkercompany' and w == 1000 and (3400 <= h <= 4000 or 5900 <= h <= 6000):
+        box = (72, 300, 973, 700) if h < 4000 else (70, 1410, 953, 1750)
+        # The row directly between altitude and processing is the cultivar.
+        # Region names (notably Colombia) may also be valid cultivars.
+        readings = []
+        for scale in (1, 2):
+            lines = read(box, 'kor+eng', scale)
+            for prev, row, after in zip(lines, lines[1:], lines[2:]):
+                if not re.search(r'[0-9]{3,4}m$', prev) or not re.search(r'Washed|Natural|Honey', after):
+                    continue
+                parts = re.split(r'[|:ㅣ]', row, maxsplit=1)
+                if len(parts) == 2:
+                    readings.append(_variety(parts[1]))
+                break
+        if len(readings) == 2 and readings[0] == readings[1]:
+            variety = readings[0]
+    elif shop == 'deepbluelake' and w == 800 and 4900 <= h <= 6700:
+        lines = read((0, 1400, 800, 2100), 'kor+eng')
+        for line in lines:
+            if line.startswith('품종 '):
+                variety = _variety(line[3:])
+            if line.replace(' ', '').startswith('가공방식Process/') and line.endswith('Mountain Water Process'):
+                method = 'Mountain Water Process'
+    elif shop == 'covice' and (w, h) == (550, 877):
         labels = read((15, 587, 179, 655), scale=3)
         if [v.split(' ')[0] for v in labels] != ['Varietal', 'Process']:
             return {}
