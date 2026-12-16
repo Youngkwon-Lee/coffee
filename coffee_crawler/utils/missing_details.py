@@ -148,9 +148,11 @@ def detail_card(soup, shop, link, name):
         panel = soup.select_one('template#prodDetailPC')
         images = panel.select('img[src]') if panel else []
         index = 2 if '미스토라' in name else 1
-    elif shop in ('biroso', 'coffeebunker', 'lazimcoffee'):
+    elif shop in ('biroso', 'coffeebunker', 'lazimcoffee', 'blackup'):
+        if shop == 'blackup' and ('블렌드' in name or '/' not in name and '디카페인' not in name):
+            return None
         images = soup.select('#prdDetail img[ec-data-src], #prdDetail img[src]:not([src=""])')
-        index = {'biroso': 0, 'coffeebunker': 1, 'lazimcoffee': 2}[shop]
+        index = {'biroso': 0, 'coffeebunker': 1, 'lazimcoffee': 2, 'blackup': 0}[shop]
         if shop == 'coffeebunker' and '싱글오리진' in name:
             return None
     else:

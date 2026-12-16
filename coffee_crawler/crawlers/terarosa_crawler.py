@@ -123,13 +123,18 @@ class TerarosaCrawler(BaseCrawler):
             note = self._clean_html(row.get("itemexplain", "") or "")
             flavor_notes = re.split(r"\s*(?:용량|내용량|중량)\s*[:：]", note, maxsplit=1)[0].strip()
 
+            name = (row.get("itemname") or "").strip()
+            # datetype/datevalue identify shelf-life dates, not origin or processing.
+            specs = self._extract_bean_info(name)
+            if "토착종" in name:
+                specs["variety"] = "토착종"
             bean = {
+                **specs,
                 "cafe_id": self.cafe_id,
-                "name": (row.get("itemname") or "").strip(),
+                "name": name,
                 "brand": self.cafe.name,
                 "price": self._normalize_price(row.get("saleprice")),
-                "origin": self._clean_html(row.get("datetype", "")),
-                "process": self._clean_html(row.get("datevalue", "")),
+                "process": specs.get("processing", ""),
                 "description": note,
                 "flavor_notes": flavor_notes,
                 "url": urljoin(self.product_list_url, detail_url),

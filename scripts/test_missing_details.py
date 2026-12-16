@@ -14,6 +14,18 @@ class RecoveryTests(unittest.TestCase):
     html = '''<div class="goods_summary"><p>Plum, Cream</p><p></p>
               <p>Origin | example Varietal | Bourbon Process | Washed</p></div>'''
 
+    def test_blackup_requires_labeled_card_and_known_values(self):
+        reader = CupNoteImages(None, logging.getLogger(), tesseract_mode='blackup')
+        image = Mock()
+        image.size = (1000, 3340)
+        reader._panel = Mock(return_value=['Information', '품종 Pink Bourbon', '가공 방식 Thermal Shock Washed'])
+        self.assertEqual(reader._supplement_card(image),
+                         {'variety': 'Pink Bourbon', 'process': 'Thermal Shock Washed'})
+        reader._panel.return_value = ['Information', '품종 Huila', '가공 방식 Nataurl']
+        self.assertEqual(reader._supplement_card(image), {})
+        reader._panel.return_value = ['품종 Bourbon', '가공 방식 Washed']
+        self.assertEqual(reader._supplement_card(image), {})
+
     def test_explicit_seller_labels(self):
         cases = [
             ('anthracite', '<div class="goods_summary">품종 : Bourbon<br>가공방식 : Washed<br>중량 : 200g</div>',

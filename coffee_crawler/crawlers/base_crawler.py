@@ -316,9 +316,13 @@ class BaseCrawler(ABC):
             info['processing'] = process
             self.logger.debug(f"가공방식 추출: {process}")
 
+        # A five-digit product code alone is not evidence of a cultivar.
+        if '에티오피아' in title and re.search(r'(?<!\w)74158(?!\w)', title):
+            info['variety'] = '74158'
+
         # 품종 추출
         varieties = [
-            "게이샤", "geisha", "게샤", "세투아이", "sl28", "sl-28",
+            "핑크부르봉", "부르봉", "게이샤", "geisha", "게샤", "세투아이", "sl28", "sl-28",
             "티피카", "typica", "카투아이", "catuai", "버번", "bourbon",
             "마라카투라", "maracaturra", "카투라", "caturra", "파카마라", "pacamara"
         ]
