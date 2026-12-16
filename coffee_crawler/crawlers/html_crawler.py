@@ -265,7 +265,7 @@ class HtmlCrawler(BaseCrawler):
                         if ((specs or needs_notes) and parsed_link.scheme == 'https'
                                 and parsed_link.netloc == urlparse(list_url).netloc):
                             product_url = link
-                            read_flavors = bool(needs_notes or self.cafe_id == "thesamchon")
+                            read_flavors = bool(needs_notes or self.cafe_id in ("thesamchon", "waveon"))
                     if not product_url and self.selectors.get('fetch_product_detail', False):
                         product_url = bean_info.get('url')
 
