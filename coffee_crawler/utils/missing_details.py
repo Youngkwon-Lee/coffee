@@ -67,7 +67,27 @@ def _origin_specs(soup, shop):
         elif label in ('가공', '가공방식', '가공방법'):
             put('process', value)
 
-    if shop == 'beanbrothers':
+    if shop == 'hytte':
+        panel = soup.select_one('template#prodDetailPC')
+        lines = [s.strip('\ufeff ') for s in panel.stripped_strings] if panel else []
+        for i, line in enumerate(lines):
+            if line.rstrip(':') not in ('블렌드 구성', '구성'):
+                continue
+            methods = []
+            for row in lines[i+1:]:
+                if row == ':':
+                    continue
+                if re.search('[가-힣]', row):
+                    break
+                match = re.search(r' (Pulped Natural|Fully Washed|Anaerobic Honey|Wet-Hulled|Natural|Washed|CM)$', row)
+                if not match:
+                    methods = []
+                    break
+                methods.append(match[1])
+            if len(methods) >= 2:
+                put('process', ' + '.join(dict.fromkeys(methods)))
+            break
+    elif shop == 'beanbrothers':
         sheets = [t for t in soup.select('.detail_view .txt') if 'FACT SHEET' in t.get_text()]
         if len(sheets) == 1:
             for row in sheets[0].select('p'):
