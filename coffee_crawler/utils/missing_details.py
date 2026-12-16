@@ -50,16 +50,80 @@ def _bonanza(soup):
     return fields
 
 
-def labeled_details(soup, shop, name):
+def _seller_fields(soup, shop, link, fields, sizes):
+    def weights(value):
+        for part in re.split(r'[,/]', value):
+            weight = grams(part)
+            if weight:
+                sizes.add(weight)
+
+    if shop in ('beanbrothers', 'coffeemontage'):
+        for label in soup.select('.item_detail_list dt'):
+            if label.get_text(strip=True) == '용량':
+                value = label.find_next_sibling('dd')
+                if value:
+                    for option in value.select('option') or [value]:
+                        weights(option.get_text(strip=True))
+    elif shop == 'covice':
+        for label in soup.select('li.th'):
+            if label.get_text(strip=True) == '포장단위별 용량(중량),수량':
+                value = label.find_next_sibling('li')
+                if value:
+                    weights(value.get_text(strip=True))
+    elif shop == 'suan':
+        # Several products share one page. Only use this listing's option layer.
+        fragment = urlparse(link).fragment
+        if re.fullmatch(r'sellprice_[0-9]+', fragment):
+            layer = soup.find(id=fragment.replace('sellprice_', 'sel_opt1_layer_'))
+            if layer:
+                for option in layer.select('div[onclick]'):
+                    weights(option.get_text(strip=True))
+    elif shop == 'blackup':
+        meta = soup.select_one('meta[property="og:description"]')
+        if meta:
+            note = re.match(r'^([가-힣 ]{2,16}(?:, [가-힣 ]{2,16}){2,5})\s+평일 오전', meta.get('content', ''))
+            if note:
+                fields['flavor_notes'] = note[1].strip()
+    elif shop == 'werk':
+        meta = soup.select_one('meta[property="og:description"]')
+        if meta:
+            note = re.fullmatch(r'블랙 *: *([가-힣, ]{3,80})', meta.get('content', '').strip())
+            if note and ',' in note[1]:
+                fields['flavor_notes'] = note[1]
+    elif shop in ('anthracite', 'hytte', 'centercoffee', 'tailorcoffee'):
+        selector = {'hytte': 'template#prodDetailPC', 'tailorcoffee': '#prdDetail'}.get(shop, '.goods_summary')
+        panel = soup.select_one(selector)
+        if not panel:
+            return
+        lines = list(panel.stripped_strings)
+        labels = {'품종': 'variety', '가공방식': 'process', '프로세싱': 'process',
+                  '플레이버': 'flavor_notes', '노트': 'flavor_notes'}
+        for i, line in enumerate(lines):
+            label, sep, value = line.partition(':')
+            label, value = label.strip(), value.strip()
+            if not sep and line != 'Capacity':
+                continue
+            if not value and i+1 < len(lines):
+                value = lines[i+1]
+            if label in ('중량', 'Capacity'):
+                weights(value)
+            elif label in labels and 1 < len(value) <= 90 and ':' not in value:
+                if labels[label] == 'flavor_notes' and ',' not in value:
+                    continue
+                fields.setdefault(labels[label], value)
+
+
+def labeled_details(soup, shop, name, link=''):
     fields = _bonanza(soup) if shop == 'bonanza' else {}
     sizes = set()
+    _seller_fields(soup, shop, link, fields, sizes)
     for row in soup.select('.xans-product-option tr, .xans-product-detaildesign tr'):
         th, td = row.select_one('th'), row.select_one('td')
         if not th or not td:
             continue
         label = ''.join(th.stripped_strings).replace(' ', '').strip('=：:')
         text = td.get_text(' ', strip=True)
-        if label in ('용량', '용량선택', '중량', '무게'):
+        if label in ('용량', '용량선택', '중량', '무게', '중량선택', '원두용량', 'Size'):
             for option in td.select('option, li') or [td]:
                 weight = grams(option.get_text(' ', strip=True).split('(')[0].strip())
                 if weight:
@@ -84,9 +148,9 @@ def detail_card(soup, shop, link, name):
         panel = soup.select_one('template#prodDetailPC')
         images = panel.select('img[src]') if panel else []
         index = 2 if '미스토라' in name else 1
-    elif shop in ('biroso', 'coffeebunker'):
+    elif shop in ('biroso', 'coffeebunker', 'lazimcoffee'):
         images = soup.select('#prdDetail img[ec-data-src], #prdDetail img[src]:not([src=""])')
-        index = 0 if shop == 'biroso' else 1
+        index = {'biroso': 0, 'coffeebunker': 1, 'lazimcoffee': 2}[shop]
         if shop == 'coffeebunker' and '싱글오리진' in name:
             return None
     else:
@@ -97,6 +161,8 @@ def detail_card(soup, shop, link, name):
     url = urljoin(link, image.get('ec-data-src') or image.get('src'))
     target = urlparse(url)
     if target.scheme != 'https':
+        return None
+    if shop == 'lazimcoffee' and not re.fullmatch(r'/web/upload/NNEditor/[0-9]+/p[0-9]+_pc_v4_03[.]jpg', target.path):
         return None
     if shop == 'hocuspocus':
         if target.netloc == 'cdn.imweb.me' and target.path.startswith('/upload/S202009246272f6fe60568/'):
@@ -130,7 +196,17 @@ def recover(rows, cafes, fetch, reader_for, logger):
             soup = fetch(link)
             if soup is None:
                 continue
-            fill_missing(row, labeled_details(soup, shop, row['name']))
+            fill_missing(row, labeled_details(soup, shop, row['name'], link))
+            if shop == 'suan' and re.fullmatch('sellprice_[0-9]+', target.fragment):
+                code = target.fragment.split('_')[1]
+                detail = fetch(urljoin(link, '/blend_detail.html?prdcode=' + code))
+                panel = detail.select_one('.product_desc') if detail else None
+                if panel:
+                    for line in panel.stripped_strings:
+                        match = re.fullmatch(r'(품종|가공): *([A-Za-z0-9, /-]{2,60})', line)
+                        if match:
+                            field = 'variety' if match[1] == '품종' else 'process'
+                            fill_missing(row, {field: match[2].strip()})
             if not missing(row):
                 continue
             image = detail_card(soup, shop, link, row['name'])

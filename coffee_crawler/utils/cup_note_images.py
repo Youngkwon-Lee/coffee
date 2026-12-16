@@ -201,7 +201,7 @@ class CupNoteImages:
             key = self.cache / digest.hexdigest()
             try:
                 cached = key.read_text(encoding='utf-8')
-                if self.tesseract_mode in ('biroso', 'coffeebunker', 'hocuspocus', 'elcafe_table', 'lowkey_details', 'bunker', 'coffee304_table', 'samchon_bulk', 'waveon', 'jejucr', 'wondoohouse') and cached.startswith('{'):
+                if self.tesseract_mode in ('lazimcoffee', 'biroso', 'coffeebunker', 'hocuspocus', 'elcafe_table', 'lowkey_details', 'bunker', 'coffee304_table', 'samchon_bulk', 'waveon', 'jejucr', 'wondoohouse') and cached.startswith('{'):
                     return json.loads(cached)
                 return _clean_note_values(cached)
             except OSError:
@@ -234,7 +234,7 @@ class CupNoteImages:
                     if fields:
                         self._save(key, json.dumps(fields, ensure_ascii=False))
                     return fields
-                if self.tesseract_mode in ('biroso', 'coffeebunker', 'hocuspocus'):
+                if self.tesseract_mode in ('lazimcoffee', 'biroso', 'coffeebunker', 'hocuspocus'):
                     self.remaining -= 1
                     fields = self._supplement_card(source)
                     if fields:
@@ -424,7 +424,18 @@ class CupNoteImages:
     def _supplement_card(self, image):
         w, h = image.size
         fields = {}
-        if self.tesseract_mode == 'biroso' and w == 860 and h in (1567, 1608):
+        if self.tesseract_mode == 'lazimcoffee' and w == 1720 and h in (2854, 2942, 2976):
+            y = 1256 if h == 2854 else 196
+            labels = self._panel(image, (175, y+56, 1560, y+98), 'eng', scale=1, gap=120)
+            if labels == ['TASTINGNOTE'] * 3:
+                def captions(scale):
+                    return [' '.join(self._panel(image, (x, y-14, x+445, y+44), 'eng',
+                                                 scale=scale, mode='7') or [])
+                            for x in (175, 646, 1117)]
+                notes = captions(1)
+                if all(re.fullmatch('[A-Z ]{3,25}', n) for n in notes) and notes == captions(2):
+                    fields['flavor_notes'] = ', '.join(notes)
+        elif self.tesseract_mode == 'biroso' and w == 860 and h in (1567, 1608):
             lines = self._panel(image, (50, 659, 329, 770), 'eng') or []
             if lines[:1] == ['Taste Note'] and len(lines) == 3:
                 notes = _clean_note_values(', '.join(line.rstrip(',') for line in lines[1:]))

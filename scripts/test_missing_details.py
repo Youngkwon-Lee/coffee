@@ -14,6 +14,25 @@ class RecoveryTests(unittest.TestCase):
     html = '''<div class="goods_summary"><p>Plum, Cream</p><p></p>
               <p>Origin | example Varietal | Bourbon Process | Washed</p></div>'''
 
+    def test_explicit_seller_labels(self):
+        cases = [
+            ('anthracite', '<div class="goods_summary">품종 : Bourbon<br>가공방식 : Washed<br>중량 : 200g</div>',
+             dict(variety='Bourbon', process='Washed', weight_g=200)),
+            ('hytte', '<template id="prodDetailPC"><b>노트:</b>체리, 레몬<br>구성: Mixed</template>',
+             dict(flavor_notes='체리, 레몬')),
+            ('beanbrothers', '<dl class="item_detail_list"><dt>용량</dt><dd>200g/1kg</dd></dl>',
+             dict(weight_options_g=[200, 1000])),
+            ('suan', '<div id="sel_opt1_layer_99"><div onclick="">500g</div></div>'
+                     '<div id="sel_opt1_layer_12"><div onclick="">200g</div></div>', dict(weight_g=200)),
+            ('blackup', '<meta property="og:description" content="플로럴, 베리, 시트러스    평일 오전9시">',
+             dict(flavor_notes='플로럴, 베리, 시트러스')),
+            ('blackup', '<meta property="og:description" content="Roasting Level : Dark">', {}),
+        ]
+        for shop, html, expected in cases:
+            with self.subTest(shop=shop):
+                self.assertEqual(labeled_details(BeautifulSoup(html, 'html.parser'), shop, '', '#sellprice_12'),
+                                 expected)
+
     def test_only_gaps_and_idempotent(self):
         fetch = Mock(return_value=BeautifulSoup(self.html, 'html.parser'))
         row = dict(self.row, weight_options_g=[100, 200], flavor_notes='verified')
