@@ -191,7 +191,7 @@ class CupNoteImages:
             if self.tesseract_mode:
                 layout = (layout, self.tesseract_mode)
                 if self.tesseract_mode == 'coffee304_table':
-                    layout = (layout, 'spec-v2')
+                    layout = (layout, 'spec-v3')
                 if self.tesseract_mode == 'waveon':
                     layout = (layout, 'blend-header-v1')
                 if self.tesseract_mode == 'samchon_bulk':
@@ -268,10 +268,13 @@ class CupNoteImages:
                 partial = {}
                 if self.tesseract_mode == 'coffee304_table':
                     fields = self._coffee304_table(source)
-                    partial = fields
                     if fields and fields.get('flavor_notes'):
                         self._save(key, json.dumps(fields, ensure_ascii=False))
                         return fields
+                    # The fallback previously emitted only notes. Add the new
+                    # cultivar without replacing the listing's existing method.
+                    if fields.get('variety'):
+                        partial['variety'] = fields['variety']
                 card = source
                 if self.crop:
                     left, top, right, bottom = self.crop
@@ -711,6 +714,20 @@ class CupNoteImages:
                 elif label == 'Variety' and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9 ,.-]{1,55}', value):
                     if not FIELD.match(value):
                         fields['variety'] = value
+        if image.size == (860, 2140) and not fields.get('variety'):
+            # The small code on Kenya cards has low word confidence. Require
+            # independent scales to agree on a complete, restricted code list.
+            readings = []
+            for scale in (1, 3):
+                lines = self._panel(image, (432, 1248, 810, 1311), 'eng', scale=scale)
+                if not lines or len(lines) != 2 or lines[0] != 'Variety':
+                    break
+                codes = re.sub(r'(?i)\bRuiru *[1lI]{2}\b', 'Ruiru 11', lines[1]).split(', ')
+                if not all(code in ('SL28', 'SL34', 'Ruiru 11', 'Batian') for code in codes):
+                    break
+                readings.append(', '.join(codes))
+            if len(readings) == 2 and readings[0] == readings[1]:
+                fields['variety'] = readings[0]
         if not fields.get('variety') and image.size == (860, 2140):
             crop = image.crop((430, 1220, 830, 1310)).resize((1600, 360))
             lines = _read_tesseract_lines(self._png(crop), self.logger, 'eng', '6', table=True)

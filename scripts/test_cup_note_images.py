@@ -165,6 +165,14 @@ class CupNoteTests(unittest.TestCase):
         with patch.object(reader, '_panel', side_effect=[['플레이버'], ['곡물차', '땅콩/너', '비스킷', '호두']]):
             self.assertEqual(reader._wondoo_card(None), {'flavor_notes': '곡물차, 비스킷, 호두'})
 
+    def test_304_low_confidence_codes_require_agreement(self):
+        reader = CupNoteImages(None, logging.getLogger())
+        card = Image.new('L', (860, 2140))
+        for second, expected in [('SL28, Ruirull', 'SL28, Ruiru 11'), ('SL34, Ruirull', None)]:
+            with patch('coffee_crawler.utils.cup_note_images._read_tesseract_lines', return_value=[]), \
+                    patch.object(reader, '_panel', side_effect=[['Variety', 'SL28, Ruirul1'], ['Variety', second]]):
+                self.assertEqual(reader._coffee304_table(card).get('variety'), expected)
+
     def test_jeju_sugarcane_requires_decaffeination_text(self):
         reader = CupNoteImages(None, logging.getLogger())
         card = Image.new('L', (860, 1594))
