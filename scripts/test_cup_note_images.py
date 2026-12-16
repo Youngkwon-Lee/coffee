@@ -36,6 +36,18 @@ class CupNoteTests(unittest.TestCase):
             self.assertEqual(result['process'], '워시드')
             self.assertEqual('flavor_notes' in result, first == '금귤')
 
+    def test_waveon_blend_caption_requires_title_and_both_methods(self):
+        reader = CupNoteImages(None, Mock())
+        card = Mock(width=800)
+        title = 'Waveon Moonlight Blend Coffee'
+        caption = '에티오피아 내츄럴, 워시드 블랜딩으로 더욱 맛있는 커피'
+        reader._panel = Mock(return_value=[title, caption])
+        self.assertEqual(reader._waveon_process(card), {'process': '내추럴 + 워시드'})
+        for lines in (['BEST REVIEW', caption], [title, '강배전 풀시티 로스팅'],
+                      [title, '에티오피아 무산소 내추럴, 워시드 블랜딩'], [title, '디카페인']):
+            reader._panel = Mock(return_value=lines)
+            self.assertEqual(reader._waveon_process(card), {})
+
     def test_waveon_requires_tasting_heading(self):
         card = Image.new('L', (800, 8000), 255)
         for y, height in [(4380, 48), (4450, 34), (4520, 34)]:

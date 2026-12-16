@@ -190,6 +190,8 @@ class CupNoteImages:
                 layout = (self.crop, self.caption_band, self.caption_columns)
             if self.tesseract_mode:
                 layout = (layout, self.tesseract_mode)
+                if self.tesseract_mode == 'waveon':
+                    layout = (layout, 'blend-header-v1')
                 if self.tesseract_mode == 'samchon_bulk':
                     layout = (layout, 'notes-v1')
                 if self.tesseract_mode in ('jejucr', 'wondoohouse'):
@@ -235,6 +237,8 @@ class CupNoteImages:
                 self.remaining -= 1
                 if bulk or waveon:
                     fields = self._waveon_card(source) if waveon else self._samchon_table(source)
+                    if waveon:
+                        fields.update(self._waveon_process(source))
                     if bulk:
                         fields.update(self._samchon_notes(source))
                     if fields:
@@ -397,6 +401,23 @@ class CupNoteImages:
         if method:
             fields['process'] = method[1]
         return fields
+
+    def _waveon_process(self, image):
+        # The seller's blend description follows the English title, below reviews.
+        if image.width != 800:
+            return {}
+        lines = self._panel(image, (25, 1380, 780, 1560), 'kor+eng', scale=1) or []
+        for title, caption in zip(lines, lines[1:]):
+            if not re.fullmatch(r'Waveon[A-Za-z]+BlendCoffee', title.replace(' ', ''), re.I):
+                continue
+            method = r'(내[추츄]럴|워시드|허니)'
+            match = re.fullmatch(r'(?:에티오피아|콜롬비아|과테말라|브라질|케냐)?' + method + ',' + method +
+                                 r'블[렌랜]딩(?:으로.*)?', caption.replace(' ', ''))
+            if match:
+                values = [v.replace('내츄럴', '내추럴') for v in match.groups()]
+                if len(set(values)) == 2:
+                    return {'process': ' + '.join(values)}
+        return {}
 
     def _waveon_card(self, image):
         # Anchor to the footer. Find the heading and rows by their dark text bands.
