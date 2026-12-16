@@ -201,7 +201,7 @@ class CupNoteImages:
             key = self.cache / digest.hexdigest()
             try:
                 cached = key.read_text(encoding='utf-8')
-                if self.tesseract_mode in ('lowkey_details', 'bunker', 'coffee304_table', 'samchon_bulk', 'waveon', 'jejucr', 'wondoohouse') and cached.startswith('{'):
+                if self.tesseract_mode in ('elcafe_table', 'lowkey_details', 'bunker', 'coffee304_table', 'samchon_bulk', 'waveon', 'jejucr', 'wondoohouse') and cached.startswith('{'):
                     return json.loads(cached)
                 return _clean_note_values(cached)
             except OSError:
@@ -234,7 +234,14 @@ class CupNoteImages:
                     if fields:
                         self._save(key, json.dumps(fields, ensure_ascii=False))
                     return fields
+                if self.tesseract_mode == 'elcafe_table' and (width != 1000 or not 3150 <= height <= 3250):
+                    return ''
                 self.remaining -= 1
+                if self.tesseract_mode == 'elcafe_table':
+                    fields = self._elcafe_table(source)
+                    if fields:
+                        self._save(key, json.dumps(fields, ensure_ascii=False))
+                    return fields
                 if self.tesseract_mode in ('bunker', 'lowkey_details'):
                     fields = (self._lowkey_details(source) if self.tesseract_mode == 'lowkey_details'
                               else self._bunker_process(source))
@@ -406,6 +413,24 @@ class CupNoteImages:
         method = re.fullmatch('프로세싱(워시드|내추럴|허니|웻훌링|워터디카페인)', panel)
         if method:
             fields['process'] = method[1]
+        return fields
+
+    def _elcafe_table(self, image):
+        if image.width != 1000 or not 3150 <= image.height <= 3250:
+            return {}
+        lines = self._panel(image, (20, 1737, 990, 1905), 'kor+eng', scale=1)
+        if not lines or len(lines) != 2:
+            return {}
+        rows = [line.partition('|') for line in lines]
+        if [key.replace(' ', '') for key, _, value in rows] != ['품종', '가공방식']:
+            return {}
+        variety, method = [value.strip() for _, _, value in rows]
+        fields = {}
+        if re.fullmatch(r'(?:Fully |Super Dry |Anaerobic )?(?:Washed|Natural|Honey)'
+                        r'(?: Process| & Mountain Water Decaf)?', method):
+            fields['process'] = method
+        if re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9, -]{1,60}', variety):
+            fields['variety'] = variety
         return fields
 
     def _lowkey_details(self, image):

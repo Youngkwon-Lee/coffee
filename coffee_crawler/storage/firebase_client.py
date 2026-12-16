@@ -94,6 +94,8 @@ class FirebaseClient:
         if not review:
             return bean
         product = bean.copy()
+        if review.get('weight_g') and not product.get('weight_g') and not product.get('weight_options_g'):
+            product['weight_g'] = review['weight_g']
         product.pop('flavor_notes_image_pending', None)
         for field in REVIEW['fields']:
             if field == 'variety' and field not in review:

@@ -1,3 +1,4 @@
+import { appendFileSync } from 'node:fs';
 import { catalogHash } from './catalog-row.mjs';
 import { protectReviewedRows } from './verified-ocr.mjs';
 import { createHash } from 'node:crypto';
@@ -62,6 +63,29 @@ async function loadRetiredIds(db, rows, existingIds) {
   }));
 }
 
+export function catalogGaps(rows, previous) {
+  const key = row => JSON.stringify([row.brand, row.name, row.link || row.url]);
+  const prior = new Map(previous.map(row => [key(row), row]));
+  const fields = {
+    weight: row => row.weight_g > 0 || row.weight_options_g?.length > 0,
+    variety: row => row.variety,
+    process: row => row.process || row.processing,
+    notes: row => row.flavor_notes,
+  };
+  const missing = {};
+  let lost = 0;
+  for (const [field, read] of Object.entries(fields)) {
+    missing[field] = 0;
+    for (const row of rows) {
+      if (read(row)) continue;
+      missing[field]++;
+      const old = prior.get(key(row));
+      if (old && read(old)) lost++;
+    }
+  }
+  return { ...missing, lost };
+}
+
 export async function applyCrawlBeanWrites(db, rows, existingDocs) {
   // Read and validate the review snapshot before scheduling any deletes.
   rows = await protectReviewedRows(db, rows);
@@ -102,5 +126,16 @@ export async function applyCrawlBeanWrites(db, rows, existingDocs) {
     if (ops >= 400) await commit();
   }
   if (ops) await commit();
+  if (process.env.GITHUB_STEP_SUMMARY && writes.length) {
+    const products = writes.map(write => write.row);
+    const gaps = catalogGaps(products, existingDocs.map(doc => doc.data()));
+    const line = `- ${products[0].brand} · ${products.length}개 중 누락 — 중량 ${gaps.weight}, 품종 ${gaps.variety}, 가공법 ${gaps.process}, 향미 ${gaps.notes} · 기존 상품에서 사라진 값 ${gaps.lost}건`;
+    console.log(line);
+    try {
+      appendFileSync(process.env.GITHUB_STEP_SUMMARY, line + '\n');
+    } catch (error) {
+      console.warn('Catalog summary unavailable', error.message);
+    }
+  }
   return { batches, deleted };
 }

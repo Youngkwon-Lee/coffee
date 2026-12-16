@@ -147,6 +147,7 @@ cafes:
     encoding: "utf-8"
     page_delay: 3
     selectors:
+      product_cup_note_tesseract_mode: elcafe_table
       product_specs: true
       product_list_container: ".xans-product-listnormal"
       product_item: ".sp-product-item.xans-record-"
@@ -158,11 +159,6 @@ cafes:
       product_description: ".sp-product-spec"
       product_flavor_notes: "#prdDetail #sp-detail-description"
       product_cup_note_images: '#prdDetail #sp-detail-description img:is([ec-data-src*="/web/upload/NNEditor/"], [src*="/web/upload/NNEditor/"])'
-      product_cup_note_name_pattern: '(?i)(?:에[티디]오피아|\bethiopia\b).*(?:(?<!세미)\s워시드|\swashed\b)'
-      product_cup_note_crop: [0.02, 0.595, 0.98, 0.716]
-      # Caption row and columns are relative to the crop above.
-      product_cup_note_caption_band: [0.745, 0.985]
-      product_cup_note_caption_columns: [[0.141, 0.340], [0.521, 0.656], [0.802, 0.985]]
 
   defaultvalue:
     label: "디폴트벨류"
@@ -486,6 +482,7 @@ cafes:
     url: "https://www.hebecoffee.kr/27"
     active: true
     selectors:
+      product_specs: true
       product_list_container: ".shop-content"
       product_item: ".shop-item"
       product_link: 'a[href*="idx="]'
@@ -557,6 +554,7 @@ cafes:
     additional_list_urls: ["https://shop.myungga.com/product/list.html?cate_no=60"]
     active: true
     selectors:
+      product_specs: true
       product_list_container: ".xans-product-listnormal .prdList"
       product_item: ":scope > li.xans-record-"
       product_link: ".description .name a"

@@ -22,6 +22,9 @@ export function mergeReviewedRows(rows, records) {
     const review = reviews.get(key(row));
     if (!review) return row;
     const next = { ...row };
+    if (review.weight_g && !next.weight_g && !next.weight_options_g?.length) {
+      next.weight_g = review.weight_g;
+    }
     delete next.flavor_notes_image_pending;
     for (const field of config.fields) {
       if (field === 'variety' && !(field in review)) continue;
