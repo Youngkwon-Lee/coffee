@@ -90,6 +90,19 @@ class SelectorTests(unittest.TestCase):
         self.assertEqual(product_specs(soup, 'bunkercompany'), dict(
             flavor_notes='자스민. 청포도', variety='Geisha', process='Anaerobic Natural'))
 
+    def test_pack_options_and_blend_caption(self):
+        from coffee_crawler.utils.product_specs import product_specs
+        html = '''<div class="xans-product-option"><li>110g</li><li>1.5kg</li></div>'''
+        result = product_specs(BeautifulSoup(html, 'html.parser'), 'coffeeplace')
+        self.assertEqual(result['weight_options_g'], [110, 1500])
+        self.assertIsNone(result['weight_g'])
+        html = '''<select class="xans-product-option"><option>200g</option>
+        <option>500g (+15,000원)</option></select><div class="edibot-product-detail">
+        단맛<br>●●●●○<br>인도 50%<br>다크 초콜릿과 묵직한 바디</div>'''
+        result = product_specs(BeautifulSoup(html, 'html.parser'), 'coffeelibre')
+        self.assertEqual(result['weight_options_g'], [200, 500])
+        self.assertEqual(result['flavor_notes'], '다크 초콜릿과 묵직한 바디')
+
     def test_coffeeplace_detail_and_sidamo(self):
         from coffee_crawler.crawlers.html_crawler import HtmlCrawler
         crawler = HtmlCrawler('coffeeplace', self.config['cafes']['coffeeplace'])

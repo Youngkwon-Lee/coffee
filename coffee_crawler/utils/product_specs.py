@@ -35,6 +35,13 @@ def product_specs(soup, shop):
                 weights.update(grams(v) for v in values)
                 if len(values) == 1 and grams(text.split('/')[0]) is None:
                     weights.add(None)
+        if shop == 'samtreecoffee':
+            name = soup.select_one('.xans-product-detaildesign tr td')
+            title = name.get_text(' ', strip=True) if name else ''
+            if '엘로우버번' in title:
+                fields['variety'] = '엘로우버번'
+            if '펄프드 내추럴' in title:
+                fields['process'] = '펄프드 내추럴'
         if shop == 'thesamchon':
             for row in soup.select('.xans-product-detaildesign tr'):
                 text = row.get_text(' ', strip=True)
@@ -85,6 +92,17 @@ def title_weight(title):
 
 def additional_specs(soup, shop):
     fields = {}
+    if shop in ('coffeeplace', 'coffeelibre'):
+        # Cafe24 renders pack sizes either as option tags or as buttons.
+        sizes = set()
+        for item in soup.select('.xans-product-option option, .xans-product-option li'):
+            value = item.get_text(' ', strip=True).split('(')[0].strip()
+            if weight := grams(value):
+                sizes.add(weight)
+        if len(sizes) == 1:
+            fields['weight_g'] = sizes.pop()
+        elif sizes:
+            fields.update(weight_g=None, weight_options_g=sorted(sizes))
     if shop == 'barbaracoco':
         # The shipping weight may say 1kg even on a 200g pack.
         template = soup.select_one('template#prodDetailPC')
@@ -113,6 +131,13 @@ def additional_specs(soup, shop):
                 value = parts[i+1]
                 if value.startswith((':', '：')) and 2 < len(value) < 100:
                     fields.setdefault('variety' if text == '품종' else 'process', value[1:].strip())
+            if text == '단맛' and i + 1 < len(parts) and re.fullmatch('[●○]{5}', parts[i+1]):
+                for caption in parts[i+2:i+5]:
+                    if len(caption) <= 55 and re.search('초콜릿|과일|와이니|너트|깊은 단맛', caption):
+                        fields.setdefault('flavor_notes', caption)
+                        break
+            if text == '｜ 마운틴 워터 디카페인':
+                fields.setdefault('process', '마운틴 워터 디카페인')
             if text == '산미 Acidity' and i and ',' in parts[i-1] and len(parts[i-1]) <= 100:
                 fields.setdefault('flavor_notes', parts[i-1])
     elif shop in ('coffeeplace', 'elcafe', 'waveon', 'namusairo', 'tide'):
