@@ -5,7 +5,7 @@ from urllib.parse import urljoin, urlparse
 IMWEB = {'latincoffee': 'S2017042458fdb771a46cd', 'outrocoffee': 'S20250911bdafa6192c305',
          'centercoffee': 'S201712265a41b45332c4f'}
 SINGLE_CARD = '-'.join(word.encode().hex().upper() for word in ('상세페이지', '싱글'))
-SHOPS = {*IMWEB, 'werk', 'ikongcoffee', 'lazimcoffee', 'terarosa'}
+SHOPS = {*IMWEB, 'werk', 'ikongcoffee', 'lazimcoffee', 'terarosa', 'covice'}
 
 
 def discover(soup, shop, link):
@@ -32,11 +32,28 @@ def discover(soup, shop, link):
     return urls
 
 
+def covice_detail_url(soup, link):
+    # The product page links to an enlarged description. Never follow a
+    # cross-product link or an arbitrary URL supplied by page content.
+    item = re.fullmatch(r'no=([0-9]+)', urlparse(link).query)
+    if not item:
+        return None
+    expected = urljoin(link, '/goods/view_contents?no=' + item[1] + '&zoom=1')
+    anchor = soup.select_one('.guide_origin_image a[href]')
+    if anchor and urljoin(link, anchor['href']) == expected:
+        return expected
+
+
 def candidates(soup, shop, link):
     """Only verified storefronts and layouts may trigger image downloads."""
     if shop not in SHOPS:
         return []
-    if shop == 'terarosa':
+    if shop == 'covice':
+        item = re.fullmatch(r'no=([0-9]+)', urlparse(link).query)
+        if not item:
+            return []
+        prefix = urljoin(link, '/data/editor/goods/')
+    elif shop == 'terarosa':
         prefix = 'https://m.terarosa.com/AttEdit/smart_editor/'
     elif shop in IMWEB:
         prefix = 'https://cdn.imweb.me/upload/' + IMWEB[shop] + '/'
@@ -46,6 +63,8 @@ def candidates(soup, shop, link):
     for url in discover(soup, shop, link):
         path = urlparse(url).path
         if '..' in path or not url.startswith(prefix):
+            continue
+        if shop == 'covice' and not path.split('/')[-1].startswith('mobile_' + item[1] + '_'):
             continue
         # Cafe24 stores the Korean filename "상세페이지-싱글" as UTF-8 hex.
         if shop == 'ikongcoffee' and SINGLE_CARD not in path:
@@ -60,7 +79,7 @@ def candidates(soup, shop, link):
 
 def _variety(text):
     names = ('Typica', 'Caturra', 'Yellow Bourbon', 'Bourbon', 'Red Bourbon', 'SL28',
-             'SL34', 'Heirloom', 'Villa Sarchi', 'Sidra', 'Ruiru 11', 'Geisha', 'Colombia-Castillo')
+             'SL34', 'Heirloom', 'Villa Sarchi', 'Sidra', 'Mundo Novo', 'Catuai', 'Amarelo', 'Colombia', 'Ruiru 11', 'Geisha', 'Colombia-Castillo')
     known = {v.lower().replace(' ', ''): v for v in names}
     values = [known.get(v.lower().replace(' ', '')) for v in text.split(',')]
     if all(values):
@@ -90,7 +109,17 @@ def read_panel(shop, image, panel):
         return panel(image, box, lang, scale=scale) or []
 
     variety = method = None
-    if shop == 'latincoffee' and w == 1920 and h in (1548, 1858):
+    if shop == 'covice' and (w, h) == (550, 877):
+        labels = read((15, 587, 179, 655), scale=3)
+        if [v.split(' ')[0] for v in labels] != ['Varietal', 'Process']:
+            return {}
+        values = read((184, 587, 546, 655), scale=3)
+        if len(values) != 2 or values != read((184, 587, 546, 655), scale=4):
+            return {}
+        variety = _variety(values[0])
+        if values[1] in ('Washed', 'Fully washed', 'Natural', 'Natural, sun dried'):
+            method = values[1]
+    elif shop == 'latincoffee' and w == 1920 and h in (1548, 1858):
         offset = 130 if h == 1858 else 0
         labels = ''.join(read((300, 360+offset, 610, 650+offset), 'kor', 1)).replace(' ', '')
         if '품종가공방식' not in labels:

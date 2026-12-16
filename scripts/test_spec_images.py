@@ -4,7 +4,7 @@ from unittest.mock import Mock
 
 from bs4 import BeautifulSoup
 
-from coffee_crawler.utils.spec_images import candidates, read_panel
+from coffee_crawler.utils.spec_images import candidates, covice_detail_url, read_panel
 from coffee_crawler.utils.missing_details import recover
 
 
@@ -45,6 +45,19 @@ class SpecImagesTest(unittest.TestCase):
 
     def test_table_requires_heading(self):
         self.assertEqual(read_panel('latincoffee', Mock(size=(1920, 1548)), Mock(return_value=['배송'])), {})
+
+    def test_enlarged_page_must_match_current_product(self):
+        link = 'https://www.covice.co.kr/goods/view?no=193'
+        zoom = '/goods/view_contents?no=193&zoom=1'
+        for href in [zoom, zoom.replace('193', '194'), 'https://other.example' + zoom]:
+            soup = BeautifulSoup(f'<div class="guide_origin_image"><a href="{href}"></a></div>', 'html.parser')
+            expected = 'https://www.covice.co.kr' + zoom if href == zoom else None
+            self.assertEqual(covice_detail_url(soup, link), expected)
+
+    def test_require_two_readings_for_small_cells(self):
+        mock = Mock(side_effect=[['Varietal (품종)', 'Process (가공)'],
+                                 ['Caturra', 'Washed'], ['Bourbon', 'Washed']])
+        self.assertEqual(read_panel('covice', Mock(size=(550, 877)), mock), {})
 
     def test_all_components_required(self):
         image = Mock(size=(1000, 10140))

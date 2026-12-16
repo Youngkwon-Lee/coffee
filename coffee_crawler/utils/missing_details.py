@@ -3,7 +3,7 @@ import re
 from urllib.parse import urljoin, urlparse
 
 from .product_specs import grams
-from .spec_images import SHOPS, candidates, discover
+from .spec_images import SHOPS, candidates, covice_detail_url, discover
 
 
 def missing(row):
@@ -278,7 +278,12 @@ def recover(rows, cafes, fetch, reader_for, logger, *, report=None, expired=lamb
             fill_missing(row, labeled_details(soup, shop, row['name'], link))
             if not (row.get('variety') and (row.get('process') or row.get('processing'))):
                 if shop in SHOPS:
-                    pending.append((row, shop, link, candidates(soup, shop, link)))
+                    spec_page = soup
+                    if shop == 'covice':
+                        zoom = covice_detail_url(soup, link)
+                        if zoom:
+                            spec_page = fetch(zoom) or soup
+                    pending.append((row, shop, link, candidates(spec_page, shop, link)))
                 elif report is not None:
                     report.append({'shop': shop, 'link': link, 'candidates': discover(soup, shop, link)[:12]})
             if shop == 'suan' and re.fullmatch('sellprice_[0-9]+', target.fragment):
