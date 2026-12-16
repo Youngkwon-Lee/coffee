@@ -265,7 +265,7 @@ class HtmlCrawler(BaseCrawler):
                         if ((specs or needs_notes) and parsed_link.scheme == 'https'
                                 and parsed_link.netloc == urlparse(list_url).netloc):
                             product_url = link
-                            read_flavors = bool(needs_notes or self.cafe_id in ("thesamchon", "waveon"))
+                            read_flavors = bool(needs_notes or self.cafe_id in ("thesamchon", "waveon", "elcafe"))
                     if not product_url and self.selectors.get('fetch_product_detail', False):
                         product_url = bean_info.get('url')
 
@@ -522,6 +522,10 @@ class HtmlCrawler(BaseCrawler):
                 else:
                     self.logger.debug(f"설명 요소를 찾을 수 없음: {self.selectors['product_description']}")
             
+            # El Cafe includes other products in the document. Keep its labeled fields.
+            if self.cafe_id == 'elcafe':
+                return details
+
             # 원산지/가공방식 추출 (같은 div에서)
             origin, process = None, None
             

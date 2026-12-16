@@ -17,6 +17,16 @@ def product_specs(soup, shop):
     fields = {}
     weights = set()
     if shop == 'gachicoffee':
+        panel = soup.select_one('template#prodDetailPC')
+        if panel:
+            parts = [t.strip() for t in panel.find_all(string=True) if t.strip()]
+            if '03 / BLEND ID' in parts and '04 / BLEND STORY' in parts:
+                section = parts[parts.index('03 / BLEND ID'):parts.index('04 / BLEND STORY')]
+                methods = [section[i+1] for i, label in enumerate(section[:-1]) if label == 'PROCESS']
+                if methods and len(methods) == section.count('COUNTRY'):
+                    fields['process'] = ' + '.join(dict.fromkeys(methods))
+                if re.fullmatch('[A-Z -]+(?: · [A-Z -]+)+', parts[0]):
+                    fields['flavor_notes'] = parts[0].replace(' · ', ', ')
         for row in soup.select('.goods_form .goods_summary p'):
             label, sep, value = re.sub(r'\s+', ' ', row.get_text(' ', strip=True)).replace('：', ':').partition(':')
             key = {'품종': 'variety', '가공방식': 'process', '가공': 'process',
@@ -92,6 +102,30 @@ def title_weight(title):
 
 def additional_specs(soup, shop):
     fields = {}
+    if shop == 'hebe':
+        title = soup.select_one('meta[property="og:title"]')
+        name = title.get('content', '') if title else ''
+        options = re.search(r'(\d+\s*[gG]\s*/\s*\d+\s*[kK]?[gG])$', name)
+        if options:
+            weights = sorted({grams(v.strip()) for v in options[1].split('/')})
+            fields.update(weight_g=None, weight_options_g=weights)
+        summary = soup.select_one('.goods_form .goods_summary')
+        note = summary.get_text(' ', strip=True) if summary else ''
+        if 2 <= note.count(',') <= 9 and len(note) <= 120:
+            fields['flavor_notes'] = note
+    if shop == 'coffeemyungga':
+        lines = [td.get_text(' ', strip=True) for td in soup.select('.xans-product-detaildesign tr td')]
+        for i, text in enumerate(lines):
+            if not re.match(r'^용량\s*\|', text):
+                continue
+            sizes = {grams(v.strip()) for v in text.split('|', 1)[1].split(',')}
+            if None not in sizes:
+                if len(sizes) == 1:
+                    fields['weight_g'] = sizes.pop()
+                else:
+                    fields.update(weight_g=None, weight_options_g=sorted(sizes))
+            if i and re.search('향미|단맛|단 맛|초콜|산미|아몬드|바디감|카카오|달고나', lines[i-1]):
+                fields['flavor_notes'] = lines[i-1]
     if shop == 'lowkey':
         sizes = {grams(item.get_text(' ', strip=True)) for item in soup.select('select option')}
         sizes.discard(None)
@@ -99,7 +133,7 @@ def additional_specs(soup, shop):
             fields['weight_g'] = sizes.pop()
         elif sizes:
             fields.update(weight_g=None, weight_options_g=sorted(sizes))
-    if shop in ('coffeeplace', 'coffeelibre'):
+    if shop in ('coffeeplace', 'coffeelibre', 'elcafe'):
         # Cafe24 renders pack sizes either as option tags or as buttons.
         sizes = set()
         for item in soup.select('.xans-product-option option, .xans-product-option li'):

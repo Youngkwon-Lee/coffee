@@ -131,3 +131,15 @@ test('reviewed variety replaces region guesses and old holds leave variety alone
   assert.equal(mergeReviewedRows([item], [{ ...product, variety: '74110' }])[0].variety, '74110');
   assert.equal(mergeReviewedRows([item], [{ ...product, hold: true }])[0].variety, item.variety);
 });
+
+test('catalog gaps count new blanks separately from lost fields on unchanged products', async () => {
+  const { catalogGaps } = await import('../lib/crawl-bean-identity.mjs');
+  const current = { ...product, weight_options_g: [100, 200], processing: 'Washed' };
+  const before = { ...product, weight_g: 100, process: 'Washed', variety: 'Bourbon' };
+  assert.deepEqual(catalogGaps([current, { ...product, name: 'new' }], [before]),
+    { weight: 1, variety: 2, process: 1, notes: 2, lost: 1 });
+  const review = { ...product, weight_g: 300 };
+  const [withOptions, empty] = mergeReviewedRows([current, product], [review]);
+  assert.equal(withOptions.weight_g, undefined);
+  assert.equal(empty.weight_g, 300);
+});

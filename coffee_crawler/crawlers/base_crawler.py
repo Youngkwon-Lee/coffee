@@ -313,7 +313,7 @@ class BaseCrawler(ABC):
         varieties = [
             "게이샤", "geisha", "게샤", "세투아이", "sl28", "sl-28",
             "티피카", "typica", "카투아이", "catuai", "버번", "bourbon",
-            "카투라", "caturra", "파카마라", "pacamara"
+            "마라카투라", "maracaturra", "카투라", "caturra", "파카마라", "pacamara"
         ]
         
         for variety in varieties:

@@ -27,6 +27,26 @@ FLAVOR_PANEL = [
 
 
 class CupNoteTests(unittest.TestCase):
+    def test_elcafe_table_labels_and_ocr_noise(self):
+        reader = CupNoteImages(None, Mock())
+        reader._panel = Mock(return_value=['품종 | Super Ateng, 63/01', '가 공 방식 | Super Dry Washed'])
+        self.assertEqual(reader._elcafe_table(Mock(width=1000, height=3185)), {'process': 'Super Dry Washed'})
+        reader._panel = Mock(return_value=['농장 | Bourbon', '가공방식 | Washed Process'])
+        self.assertEqual(reader._elcafe_table(Mock(width=1000, height=3185)), {})
+
+    def test_blend_components_and_weight_options(self):
+        from bs4 import BeautifulSoup
+        from coffee_crawler.utils.product_specs import product_specs
+        page = BeautifulSoup('<template id="prodDetailPC">PEACH · TEA<br>03 / BLEND ID<br>'
+                             'COUNTRY<br>A<br>PROCESS<br>Natural<br>COUNTRY<br>B<br>'
+                             'PROCESS<br>Washed<br>04 / BLEND STORY<br>PROCESS<br>Honey</template>', 'html.parser')
+        result = product_specs(page, 'gachicoffee')
+        self.assertEqual(result['process'], 'Natural + Washed')
+        self.assertEqual(result['flavor_notes'], 'PEACH, TEA')
+        page = BeautifulSoup('<meta property="og:title" content="원두 500G/1KG">', 'html.parser')
+        self.assertEqual(product_specs(page, 'hebe')['weight_options_g'], [500, 1000])
+
+
     def test_lowkey_details_require_growing_panel_and_keep_extended_process(self):
         reader = CupNoteImages(None, Mock())
         image = Image.new('RGBA', (861, 3233))
