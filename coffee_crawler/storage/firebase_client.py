@@ -11,6 +11,8 @@ import logging
 from typing import List, Dict, Any, Optional
 from datetime import datetime, timedelta
 import hashlib
+import json
+from pathlib import Path
 
 from coffee_crawler.utils.bonanza import new_document_id, product_number
 
@@ -25,6 +27,7 @@ except ImportError:
     FIREBASE_AVAILABLE = False
 
 logger = logging.getLogger(__name__)
+REVIEW = json.loads((Path(__file__).resolve().parents[2] / 'config/verified_ocr.json').read_text(encoding='utf-8'))
 
 class FirebaseClient:
     """Firebase Firestore 클라이언트"""
@@ -32,6 +35,7 @@ class FirebaseClient:
     def __init__(self):
         """Firebase 클라이언트 초기화"""
         self.db = None
+        self._reviews = None
         self._initialize_firebase()
     
     def _initialize_firebase(self):
@@ -75,6 +79,29 @@ class FirebaseClient:
         """Firebase 사용 가능 여부 확인"""
         return FIREBASE_AVAILABLE and self.db is not None
     
+    def _protect_review(self, bean):
+        # The legacy direct writer must use the same snapshot as the scheduled Node apply.
+        if bean.get('brand') not in REVIEW['brands']:
+            return bean
+        if self._reviews is None:
+            snapshot = self.db.document(REVIEW['document']).get()
+            payload = (snapshot.to_dict() or {}).get('payload')
+            if not payload or hashlib.sha256(payload.encode()).hexdigest() != REVIEW['sha256']:
+                raise ValueError('Missing or changed verified coffee data')
+            self._reviews = {(r['brand'], r['name'], r['link']): r for r in json.loads(payload)}
+        key = (bean['brand'], bean['name'], bean.get('link') or bean.get('url'))
+        review = self._reviews.get(key)
+        if not review:
+            return bean
+        product = bean.copy()
+        product.pop('flavor_notes_image_pending', None)
+        for field in REVIEW['fields']:
+            if review[field]:
+                product[field] = review[field]
+            elif review['hold'] or (field == 'processing' and review['process']):
+                product.pop(field, None)
+        return product
+
     def add_bean(self, bean_data: Dict[str, Any], document_id: Optional[str] = None) -> bool:
         """
         원두 정보를 Firestore에 추가/업데이트
@@ -91,8 +118,9 @@ class FirebaseClient:
             return False
         
         try:
+            bean_data = self._protect_review(bean_data)
             # 고유 ID 생성 (이름 + 브랜드 + URL 기반)
-            id_string = f"{bean_data.get('name', '')}_{bean_data.get('brand', '')}_{bean_data.get('url', '')}"
+            id_string = f"{bean_data.get('name', '')}_{bean_data.get('brand', '')}_{bean_data.get('url') or bean_data.get('link', '')}"
             number = product_number(bean_data)
             bean_id = document_id or (
                 new_document_id(number) if number is not None

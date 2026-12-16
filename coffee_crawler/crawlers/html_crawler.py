@@ -18,6 +18,7 @@ from urllib.parse import urljoin, urlparse
 from coffee_crawler.crawlers.base_crawler import BaseCrawler
 from coffee_crawler.models.bean import Bean, parse_price_krw
 from coffee_crawler.utils.bonanza import product_number
+from coffee_crawler.utils.product_specs import product_specs, title_weight
 from coffee_crawler.utils.cup_note_images import CupNoteImages
 
 PRICE_AMOUNT = r'(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.0+)?'
@@ -252,18 +253,19 @@ class HtmlCrawler(BaseCrawler):
 
                     product_url = None
                     read_flavors = False
-                    if self.selectors.get('product_flavor_notes') or self.selectors.get('product_cup_note_images'):
+                    specs = self.selectors.get('product_specs')
+                    if specs or self.selectors.get('product_flavor_notes') or self.selectors.get('product_cup_note_images'):
                         if not self._should_include(bean_info):
                             continue
                         name_pattern = self.selectors.get('product_cup_note_name_pattern')
                         link = bean_info.get('link', '')
                         parsed_link = urlparse(link)
-                        if (not (bean_info.get('flavor_notes') or bean_info.get('flavor'))
-                                and (not name_pattern or re.search(name_pattern, bean_info['name']))
-                                and parsed_link.scheme == 'https'
+                        needs_notes = (not (bean_info.get('flavor_notes') or bean_info.get('flavor'))
+                                       and (not name_pattern or re.search(name_pattern, bean_info['name'])))
+                        if ((specs or needs_notes) and parsed_link.scheme == 'https'
                                 and parsed_link.netloc == urlparse(list_url).netloc):
                             product_url = link
-                            read_flavors = True
+                            read_flavors = bool(needs_notes or self.cafe_id == "thesamchon")
                     if not product_url and self.selectors.get('fetch_product_detail', False):
                         product_url = bean_info.get('url')
 
@@ -458,7 +460,7 @@ class HtmlCrawler(BaseCrawler):
                     bean_data['flavor_notes'] = notes
         
         # 원두 무게 추출 시도
-        weight = self._extract_weight(title)
+        weight = title_weight(title)
         if weight:
             bean_data['weight_g'] = weight
         
@@ -494,7 +496,8 @@ class HtmlCrawler(BaseCrawler):
             response.encoding = self.encoding
             soup = BeautifulSoup(response.text, 'html.parser')
 
-            details = {}
+            specs = self.selectors.get('product_specs')
+            details = product_specs(soup, self.cafe_id) if specs else {}
             text_selector = self.selectors.get('product_flavor_notes')
             image_selector = self.selectors.get('product_cup_note_images')
             if read_flavors and (text_selector or image_selector):
@@ -503,9 +506,12 @@ class HtmlCrawler(BaseCrawler):
                 if notes:
                     details['flavor_notes'] = notes
                 elif image_selector:
-                    details.update(self._read_image_flavor_notes(soup, product_url, image_selector))
-                if not self.selectors.get('fetch_product_detail'):
-                    return details
+                    image_fields = self._read_image_flavor_notes(soup, product_url, image_selector)
+                    details = {**image_fields, **details}
+            if specs and details.get('process'):
+                details['processing'] = details['process']
+            if (specs or (read_flavors and (text_selector or image_selector))) and not self.selectors.get('fetch_product_detail'):
+                return details
             
             # 설명 추출
             if 'product_description' in self.selectors:
@@ -672,13 +678,23 @@ class HtmlCrawler(BaseCrawler):
 
     def _read_image_flavor_notes(self, soup, product_url, selector):
         pending = {}
-        for image in soup.select(selector, limit=2):
+        jeju = self.cafe_id == 'jejucr' and urlparse(product_url).hostname == 'www.jejucr.com'
+        # The first three Jeju panels are shared ads. Blends have a comparison graphic before the card.
+        images = soup.select(selector, limit=5)[3:5] if jeju else soup.select(selector, limit=2)
+        for image in images:
             relative = image.get('ec-data-src') or image.get('data-src') or image.get('src')
             if not relative:
                 continue
             image_url = urljoin(product_url, relative)
             location = urlparse(image_url)
-            if location.scheme != 'https' or location.netloc != urlparse(product_url).netloc:
+            if jeju:
+                if not re.fullmatch(
+                    r'https://shop-phinf\.pstatic\.net/\d{8}_\d+/[a-zA-Z0-9]+_PNG/image\.png\?type=w860|'
+                    r'https://cdn-saas-web-135-210\.cdn-nhncommerce\.com/jejucr95_godomall_com/'
+                    r'data/editor/goods/[0-9]{6}/[a-f0-9]{32}_[0-9]{6}\.(?:png|jpg)', image_url
+                ):
+                    continue
+            elif location.scheme != 'https' or location.netloc != urlparse(product_url).netloc:
                 continue
             if self.cup_note_images is None:
                 self.cup_note_images = CupNoteImages(
@@ -688,6 +704,14 @@ class HtmlCrawler(BaseCrawler):
                     tesseract_mode=self.selectors.get('product_cup_note_tesseract_mode'),
                 )
             notes = self.cup_note_images.read(image_url, product_url)
+            if isinstance(notes, dict):
+                if not notes:
+                    continue
+                if notes.get('process'):
+                    notes['processing'] = notes['process']
+                if notes.get('flavor_notes'):
+                    notes['flavor_notes_image'] = image_url
+                return notes
             if notes:
                 notes = re.sub(r'\bwiny\b', r'\g<0> (와이니)', notes, flags=re.I)
                 return {'flavor_notes': notes, 'flavor_notes_image': image_url}
@@ -712,28 +736,6 @@ class HtmlCrawler(BaseCrawler):
     def _extract_price(self, price_text: str) -> int:
         match = CURRENCY_PRICE.search(price_text)
         return self._read_numeric_price(match.group(1) or match.group(2)) if match else 0
-
-    def _extract_weight(self, text: str) -> Optional[int]:
-        """
-        무게 정보 추출
-        
-        Args:
-            text: 텍스트
-            
-        Returns:
-            무게 (g)
-        """
-        # 무게 패턴 (200g, 500g, 1kg 등)
-        weight_pattern = re.compile(r'(\d+)\s*[gG]|(\d+)\s*[kK][gG]')
-        
-        match = weight_pattern.search(text)
-        if match:
-            if match.group(1):  # g 단위
-                return int(match.group(1))
-            elif match.group(2):  # kg 단위
-                return int(match.group(2)) * 1000
-        
-        return None 
 
     def _extract_text_from_image(self, image_url: str) -> str:
         """

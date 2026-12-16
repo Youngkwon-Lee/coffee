@@ -27,6 +27,34 @@ FLAVOR_PANEL = [
 
 
 class CupNoteTests(unittest.TestCase):
+    def test_wondoo_requires_heading_and_keeps_caption_groups(self):
+        reader = CupNoteImages(None, logging.getLogger())
+        with patch.object(reader, '_panel', side_effect=[['지도'], ['플레이 버'],
+                                                        ['리치/요거트', '과육의향']]):
+            self.assertEqual(reader._wondoo_card(None), {})
+            self.assertEqual(reader._wondoo_card(None), {'flavor_notes': '리치/요거트, 과육의향'})
+
+    def test_jeju_label_and_separate_processing_field(self):
+        reader = CupNoteImages(None, logging.getLogger())
+        card = Image.new('L', (1000, 1698))
+        with patch.object(reader, '_panel', side_effect=[
+                ['Cup Note.', '자몽, 감초'], ['자몽, 감초'],
+                ['품종: Natural', '가 공 방 식 : Washed'], ['자몽, 감초']]):
+            self.assertEqual(reader._jeju_card(card), {'flavor_notes': '자몽, 감초', 'process': 'Washed'})
+            self.assertEqual(reader._jeju_card(card), {})
+
+    def test_wondoo_omits_truncated_compound(self):
+        reader = CupNoteImages(None, logging.getLogger())
+        with patch.object(reader, '_panel', side_effect=[['플레이버'], ['곡물차', '땅콩/너', '비스킷', '호두']]):
+            self.assertEqual(reader._wondoo_card(None), {'flavor_notes': '곡물차, 비스킷, 호두'})
+
+    def test_jeju_sugarcane_requires_decaffeination_text(self):
+        reader = CupNoteImages(None, logging.getLogger())
+        card = Image.new('L', (860, 1594))
+        with patch.object(reader, '_panel', side_effect=[
+                ['Cup Note.'], ['사탕수수, 오렌지'], ['사탕수수의 단맛']]):
+            self.assertNotIn('process', reader._jeju_card(card))
+
     def test_column_and_wrapped_values_are_kept(self):
         self.assertEqual(extract_cup_notes(FLAVOR_PANEL), 'Acacia, Bergamot, Peach, Lavender, Apricot')
 

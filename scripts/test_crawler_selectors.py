@@ -28,6 +28,104 @@ class SelectorTests(unittest.TestCase):
         self.cafe = copy.deepcopy(self.config['cafes']['fritz'])
         self.html = FIXTURE.read_text(encoding='utf-8')
 
+    def test_product_specs_are_scoped_and_keep_compound_methods(self):
+        from coffee_crawler.utils.product_specs import product_specs
+        page = BeautifulSoup("""
+            <div class="goods_form"><div class="goods_summary">
+            <p>품종 : 74110, 74112</p><p>가공방식 : 무산소 워시드</p>
+            <p>노트 : 라임, 키위</p></div></div>
+            <div class="prod-detail-section--product">
+            <p class="prod-detail-section__item">무게 <span>0.2kg</span></p></div>
+            <p>노트 : 관련상품</p>""", 'html.parser')
+        self.assertEqual(product_specs(page, 'gachicoffee'), {
+            'weight_g': 200, 'variety': '74110, 74112',
+            'process': '무산소 워시드', 'flavor_notes': '라임, 키위'})
+
+    def test_multi_weight_overrides_title_guess(self):
+        from coffee_crawler.utils.product_specs import product_specs
+        for options, expected in [(['1kg'], 1000), (['200g / Whole bean', '200g / Espresso'], 200),
+                                  (['200g', '500g'], None), (['200g / 500g'], None)]:
+            html = '<select class="xans-product-option">' + ''.join(
+                f'<option>{value}</option>' for value in options) + '</select>'
+            fields = product_specs(BeautifulSoup(html, 'html.parser'), 'thesamchon')
+            self.assertEqual(fields['weight_g'], expected)
+            if expected is None:
+                self.assertEqual(fields['weight_options_g'], [200, 500])
+
+    def test_bulk_table_requires_matching_codes_and_headers(self):
+        from coffee_crawler.utils.cup_note_images import CupNoteImages
+        from PIL import Image
+        reader = CupNoteImages(None, None)
+        image = Image.new('L', (900, 7350))
+        with patch('coffee_crawler.utils.cup_note_images._read_tesseract_lines',
+                   side_effect=[['산지 프로세싱', '케냐 워 시 드', '품종 고도'],
+                                ['SL28-SL34-', 'RUIRU11'], ['SL28-SL38-', 'RUIRU11'], ['other']]):
+            self.assertEqual(reader._samchon_table(image), {'process': '워시드'})
+            self.assertEqual(reader._samchon_table(image), {})
+
+    def test_title_weight_is_unambiguous(self):
+        from coffee_crawler.utils.product_specs import title_weight
+        for text, expected in [('원두 0.2kg', 200), ('200g·500g', None), ('2 x 200g', None),
+                               ('200g x 2', None), ('200g 2봉', None), ('200g', 200)]:
+            self.assertEqual(title_weight(text), expected)
+
+    def test_spaced_spec_labels_and_shipping_weight(self):
+        from coffee_crawler.utils.product_specs import product_specs
+        soup = BeautifulSoup("""<table class="xans-product-detaildesign">
+            <tr><th>품 종</th><td>74110</td></tr><tr><th>용 량</th><td>100g</td></tr>
+            <tr><th>향 미</th><td>홍차, 레몬</td></tr><tr><th>가공법</th><td>워시드</td></tr>
+            </table>""", 'html.parser')
+        self.assertEqual(product_specs(soup, 'namusairo'), dict(
+            weight_g=100, variety='74110', flavor_notes='홍차, 레몬', process='워시드'))
+        soup = BeautifulSoup('<template id="prodDetailPC"><div>가공방식 · 워시드</div></template>'
+                             '<div class="prod-detail-section--product"><p class="prod-detail-section__item">'
+                             '무게 1kg</p></div>', 'html.parser')
+        self.assertEqual(product_specs(soup, 'barbaracoco'), {'process': '워시드'})
+
+    def test_bunker_reads_only_caption_and_named_fields(self):
+        from coffee_crawler.utils.product_specs import product_specs
+        soup = BeautifulSoup("""<div id="shopProductContentInfo">
+            <h1 id="shopProductName">Farm Geisha Anaerobic Natural</h1>
+            <span id="shopProductCaption">Cup: 자스민. 청포도</span></div>""", 'html.parser')
+        self.assertEqual(product_specs(soup, 'bunkercompany'), dict(
+            flavor_notes='자스민. 청포도', variety='Geisha', process='Anaerobic Natural'))
+
+    def test_coffeeplace_detail_and_sidamo(self):
+        from coffee_crawler.crawlers.html_crawler import HtmlCrawler
+        crawler = HtmlCrawler('coffeeplace', self.config['cafes']['coffeeplace'])
+        self.assertNotIn('variety', crawler._extract_bean_info('에티오피아 시다모 워시드'))
+        page = '<table class="xans-product-detaildesign"><tr><th>컵노트</th><td>[라이트] 백도, 망고</td></tr></table>'
+        with patch.object(crawler, '_safe_request', return_value=(SimpleNamespace(text=page), True)):
+            self.assertEqual(crawler._fetch_product_detail('https://coffeeplace.kr/product/1'),
+                             {'flavor_notes': '백도, 망고'})
+
+    def test_jeju_skips_shared_panels_and_limits_cdn_to_shop(self):
+        from coffee_crawler.crawlers.html_crawler import HtmlCrawler
+        crawler = HtmlCrawler('jejucr', self.config['cafes']['jejucr'])
+        url = 'https://www.jejucr.com/goods/goods_view.php?goodsNo=1'
+        host = 'https://cdn-saas-web-135-210.cdn-nhncommerce.com/'
+        card = host + 'jejucr95_godomall_com/data/editor/goods/250616/' + 'a'*32 + '_123456.png'
+        sources = [card]*3 + [card.replace('jejucr95', 'other'), card]
+        page = '<div class="detail_cont">' + ''.join(
+            f'<img class="js-smart-img" src="{src}">' for src in sources) + '</div>'
+        with patch.object(crawler, '_safe_request', return_value=(SimpleNamespace(text=page), True)), \
+                patch('coffee_crawler.crawlers.html_crawler.CupNoteImages') as factory:
+            factory.return_value.read.return_value = {'process': 'Washed', 'flavor_notes': '감초, 자몽'}
+            result = crawler._fetch_product_detail(url)
+            factory.return_value.read.assert_called_once_with(card, url)
+            self.assertEqual(result['processing'], 'Washed')
+            self.assertEqual(result['flavor_notes_image'], card)
+
+    def test_wondoo_does_not_require_an_ethiopian_product(self):
+        from coffee_crawler.utils.product_specs import product_specs
+        selectors = self.config['cafes']['wondoohouse']['selectors']
+        self.assertNotIn('product_cup_note_name_pattern', selectors)
+        self.assertEqual(selectors['product_cup_note_tesseract_mode'], 'wondoohouse')
+        card = BeautifulSoup('<meta property="og:title" content="케냐 AA">', 'html.parser')
+        self.assertNotIn('process', product_specs(card, 'wondoohouse'))
+        card.meta['content'] = '콜롬비아 핑크버번 무산소 내추럴'
+        self.assertEqual(product_specs(card, 'wondoohouse')['process'], '무산소 내추럴')
+
     def test_current_config_matches_real_cards(self):
         self.assertIsNone(check_fritz_fixture(self.config))
 
@@ -375,7 +473,7 @@ class SelectorTests(unittest.TestCase):
     def test_barbaracoco_reads_the_official_bean_list_html_fragment(self):
         from coffee_crawler.crawlers.html_crawler import HtmlCrawler
 
-        crawler = HtmlCrawler('barbaracoco', self.config['cafes']['barbaracoco'])
+        crawler = HtmlCrawler('barbaracoco', {**self.config['cafes']['barbaracoco'], 'page_delay': 0})
         fragment = '''
             <div class="shop-item">
               <a href="/49/?idx=148"><div class="item-pay"><h2>세종 블렌드 200g</h2>
@@ -391,13 +489,15 @@ class SelectorTests(unittest.TestCase):
         response = SimpleNamespace(text='', json=lambda: {'html': fragment})
         with patch.object(crawler, '_safe_request', return_value=(response, True)) as request:
             rows = crawler.crawl()
-        self.assertEqual(request.call_args.kwargs['headers']['X-Requested-With'], 'XMLHttpRequest')
+        self.assertEqual(request.call_args_list[0].kwargs['headers']['X-Requested-With'], 'XMLHttpRequest')
         self.assertEqual([(row['link'], row['price_krw']) for row in rows], [
             ('https://barbaracoco.com/shop_view/?idx=148', 17400),
         ])
 
+        self.assertEqual(rows[0]['weight_g'], 200)
+        self.assertIn('https://barbaracoco.com/shop_view/?idx=148', [c.args[0] for c in request.call_args_list])
         invalid = SimpleNamespace(text='', json=lambda: {'msg': 'FAIL'})
-        with patch.object(crawler, '_safe_request', side_effect=[(response, True), (invalid, True)]):
+        with patch.object(crawler, '_safe_request', side_effect=[(response, True), (SimpleNamespace(text=""), True), (invalid, True)]):
             self.assertEqual(crawler._crawl_impl(), [])
 
     def test_coffeeplace_follows_next_page_past_sold_out_products(self):
@@ -425,6 +525,8 @@ class SelectorTests(unittest.TestCase):
             ''')
 
         config = {**self.config['cafes']['coffeeplace'], 'additional_list_urls': [], 'page_delay': 0}
+        # Keep the pagination fixture isolated from the separately tested detail requests.
+        config['selectors'].pop('product_specs')
         crawler = HtmlCrawler('coffeeplace', config)
         first = page(1, '?cate_no=47&amp;page=2')
         second = page(2, '?cate_no=47&amp;page=3', sold_out=True)
