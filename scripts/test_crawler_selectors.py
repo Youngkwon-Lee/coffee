@@ -103,6 +103,16 @@ class SelectorTests(unittest.TestCase):
         self.assertEqual(result['weight_options_g'], [200, 500])
         self.assertEqual(result['flavor_notes'], '다크 초콜릿과 묵직한 바디')
 
+    def test_compound_processing_is_not_reduced_to_a_generic_term(self):
+        from coffee_crawler.crawlers.html_crawler import HtmlCrawler
+        crawler = HtmlCrawler('coffeeplace', self.config['cafes']['coffeeplace'])
+        for method in ('블랙 허니', '레드 허니', '블랙허니', '무산소 내추럴', '더블 무산소 워시드',
+                       '펄프드 내추럴', '워시드'):
+            with self.subTest(method=method):
+                result = crawler._extract_bean_info(f'에티오피아 시다마 PG1 {method} 110g')
+                self.assertEqual(result['processing'], method)
+                self.assertNotIn('variety', result)
+
     def test_coffeeplace_detail_and_sidamo(self):
         from coffee_crawler.crawlers.html_crawler import HtmlCrawler
         crawler = HtmlCrawler('coffeeplace', self.config['cafes']['coffeeplace'])

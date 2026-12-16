@@ -6,6 +6,7 @@
 
 import os
 import logging
+import re
 import time
 import traceback
 from abc import ABC, abstractmethod
@@ -297,18 +298,24 @@ class BaseCrawler(ABC):
                 break
         
         # 가공방식 추출
+        # Match the full method before the generic terms it contains.
+        compound = re.search(
+            r'(?:(?:더블\s*)?무산소\s*(?:워시드|내[추츄]럴|허니)|'
+            r'(?:블랙|레드|옐로우|옐로)\s*허니|펄프드\s*내[추츄]럴)',
+            title,
+        )
         processes = [
             "워시드", "washed", "내추럴", "natural", "허니", "honey", 
             "펄프드", "pulped", "프로세스", "process", "수세식", "건조식",
             "anaerobic", "혐기성"
         ]
         
-        for process in processes:
-            if process.lower() in title_lower:
-                info['processing'] = process.title()
-                self.logger.debug(f"가공방식 추출: {process}")
-                break
-        
+        process = (' '.join(compound[0].split()) if compound else
+                   next((term.title() for term in processes if term in title_lower), None))
+        if process:
+            info['processing'] = process
+            self.logger.debug(f"가공방식 추출: {process}")
+
         # 품종 추출
         varieties = [
             "게이샤", "geisha", "게샤", "세투아이", "sl28", "sl-28",
