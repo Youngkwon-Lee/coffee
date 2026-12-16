@@ -42,6 +42,15 @@ def product_specs(soup, shop):
                     notes = re.search(r'\[([^\[\]]{2,100})\]$', text)
                     if notes and re.search('향|산미|달콤|초콜릿|과일|오렌지|카카오|고소', notes[1]):
                         fields['flavor_notes'] = notes[1].strip()
+            detail = soup.select_one('#prdDetail')
+            if detail:
+                text = detail.get_text(' ', strip=True)
+                notes = re.search(r'컵노트\s+([가-힣 ·]{2,100}?)\s+원산지', text)
+                if notes:
+                    fields['flavor_notes'] = notes[1].replace(' · ', ', ')
+                method = re.search(r'가공방식:\s*([가-힣 ]{2,35}?)\s+로스팅:', text)
+                if method:
+                    fields['process'] = method[1].removesuffix(' 방식')
         title = soup.select_one('meta[property="og:title"]')
         name = title.get('content', '') if title else ''
         if '게이샤' in name:
@@ -49,6 +58,8 @@ def product_specs(soup, shop):
         method = re.search(r'(무산소|언에어로빅|애너로빅)\s*(워시드|내추럴|내츄럴|허니)', name)
         if method:
             fields['process'] = '무산소 ' + method[2]
+        elif shop == 'thesamchon' and '워시드' in name:
+            fields.setdefault('process', '워시드')
         elif shop == 'wondoohouse':
             labeled = re.search(r'(?:^|\s)(워시드|내추럴|내츄럴|레드허니|옐로우허니|허니|무산소)(?:\s|$)', name)
             if labeled:
@@ -78,7 +89,10 @@ def additional_specs(soup, shop):
         # The shipping weight may say 1kg even on a 200g pack.
         template = soup.select_one('template#prodDetailPC')
         if template:
-            for text in template.find_all(string=True):
+            lines = [t.strip() for t in template.find_all(string=True) if t.strip()]
+            for i, text in enumerate(lines):
+                if text == 'CUP NOTE' and lines[i+3:i+4] == ['구수함']:
+                    fields['flavor_notes'] = ' '.join(lines[i+1:i+3])
                 spec = re.fullmatch(r'(가공방식|품종)\s*·?\s+([가-힣A-Za-z0-9 ·-]{2,70})', text.strip())
                 if spec:
                     fields[{'가공방식': 'process', '품종': 'variety'}[spec[1]]] = spec[2].strip()
@@ -87,7 +101,7 @@ def additional_specs(soup, shop):
             tags = summary.get_text(' ', strip=True).split('#')
             notes = [tag.strip() for tag in tags if re.search(
                 '산미|달콤|바디감|고소|초콜릿|초콜렛|카라멜|쓴맛|쌉쌀|과일향|꽃향|단맛|흑설탕|견과류', tag)]
-            if len(tags) > 1 and notes:
+            if len(tags) > 1 and notes and 'flavor_notes' not in fields:
                 fields['flavor_notes'] = ', '.join(notes)
     elif shop == 'coffeelibre':
         panel = soup.select_one('.edibot-product-detail')
@@ -129,7 +143,7 @@ def additional_specs(soup, shop):
                     break
             title = panel.select_one('h1#shopProductName')
             name = title.get_text(' ', strip=True) if title else ''
-            for key, pattern in [('process', r'(?:(?:Anaerobic|Pulped|Red|Black|Yellow) )?(?:Washed|Natural|Honey)'),
+            for key, pattern in [('process', r'Ethyl Acetate|(?:(?:Rum Barrel Aged|Anaerobic|Pulped|Red|Black|Yellow) )?(?:Washed|Natural|Honey)'),
                                  ('variety', r'(?:Red |Yellow |Pink )?(?:Geisha|Gesha|Caturra|Typica|Bourbon|Pacamara|Catuai|SL28)')]:
                 match = re.search(r'\b(?:' + pattern + r')\b', name, re.I)
                 if match:

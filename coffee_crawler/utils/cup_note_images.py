@@ -167,7 +167,7 @@ class CupNoteImages:
         self.tesseract_mode = tesseract_mode
         default_root = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache')
         self.cache = Path(os.environ.get('COFFEE_CUP_NOTE_CACHE') or default_root / 'coffee-crawler') / CACHE_VERSION
-        self.remaining = MAX_FRESH_OCR
+        self.remaining = {'samchon_bulk': 48, 'waveon': 24}.get(tesseract_mode, MAX_FRESH_OCR)
 
     def read(self, image_url, product_url):
         """Return verified notes, an empty string for no notes, or None on a transient failure."""
@@ -190,6 +190,8 @@ class CupNoteImages:
                 layout = (self.crop, self.caption_band, self.caption_columns)
             if self.tesseract_mode:
                 layout = (layout, self.tesseract_mode)
+                if self.tesseract_mode == 'samchon_bulk':
+                    layout = (layout, 'notes-v1')
                 if self.tesseract_mode in ('jejucr', 'wondoohouse'):
                     layout = (layout, 'card-v4')
             digest = hashlib.sha256(repr(layout).encode())
@@ -197,7 +199,7 @@ class CupNoteImages:
             key = self.cache / digest.hexdigest()
             try:
                 cached = key.read_text(encoding='utf-8')
-                if self.tesseract_mode in ('coffee304_table', 'samchon_bulk', 'jejucr', 'wondoohouse') and cached.startswith('{'):
+                if self.tesseract_mode in ('coffee304_table', 'samchon_bulk', 'waveon', 'jejucr', 'wondoohouse') and cached.startswith('{'):
                     return json.loads(cached)
                 return _clean_note_values(cached)
             except OSError:
@@ -211,7 +213,10 @@ class CupNoteImages:
                 bulk = self.tesseract_mode == 'samchon_bulk'
                 if bulk and source.size != (900, 7350):
                     return ''
-                if not bulk and width * height > MAX_PIXELS:
+                waveon = self.tesseract_mode == 'waveon'
+                if waveon and (width not in (800, 1000) or not 7000 <= height <= 11500):
+                    return ''
+                if not bulk and not waveon and width * height > MAX_PIXELS:
                     return ''
                 if self.tesseract_mode in ('jejucr', 'wondoohouse'):
                     if self.tesseract_mode == 'jejucr':
@@ -228,8 +233,10 @@ class CupNoteImages:
                         self._save(key, json.dumps(fields, ensure_ascii=False))
                     return fields
                 self.remaining -= 1
-                if bulk:
-                    fields = self._samchon_table(source)
+                if bulk or waveon:
+                    fields = self._waveon_card(source) if waveon else self._samchon_table(source)
+                    if bulk:
+                        fields.update(self._samchon_notes(source))
                     if fields:
                         self._save(key, json.dumps(fields, ensure_ascii=False))
                     return fields
@@ -361,6 +368,72 @@ class CupNoteImages:
                 if method:
                     fields['process'] = re.sub(r'(?<=[a-z])(?=[A-Z])', ' ', method[1])
         return fields
+
+    # These layouts often produce plausible but incorrect Korean syllables.
+    # Only publish complete cards with recognized vocabulary.
+    _card_terms = frozenset((
+        '견과류 카카오닙 흑설탕 오렌지 자두 당밀 맥아 곡물 카카오 갈색설탕 볶은땅콩 사과 땅콩 원당 청포도 '
+        '헤이즐넛 건포도 스모키 밤의단맛 금귤 밀크초콜릿 허브 초콜릿 말린과일 다크초콜릿 조청 '
+        '아몬드 흑설탕의여운 플로럴 복숭아 베르가못 실키한바디 너티 카라멜 복숭아의산미 홍차의향미 '
+        '스모키한애프터 오렌지제스트 바질 무화과 시러피 견과류의단맛 진한바디감 다크초콜릿의쓴맛 '
+        '살구의산미 토마토의산미 황설탕의단맛 쥬시 얼그레이 레몬캔디 캐모마일 사과의은은한산미 '
+        '다크초콜릿의후미 대추같은단맛 말린자두의향 쫀득한바디 깔끔한클린컵 은은한산미'
+    ).split())
+
+    def _samchon_notes(self, image):
+        def compact(box, mode='6'):
+            return ''.join(self._panel(image, box, 'kor', mode=mode) or []).replace(' ', '')
+
+        fields = {}
+        for top, start, step in [(2447, 2582, 195), (2263, 2371, 170)]:
+            if '세가지인상' not in compact((50, top-10, 875, top+60), '7'):
+                continue
+            notes = [compact((202, y-9, 675, y+41), '7') for y in range(start, start+3*step, step)]
+            if all(n in self._card_terms for n in notes) and len(set(notes)) == 3:
+                fields['flavor_notes'] = ', '.join(notes)
+            break
+        panel = compact((465, 3460, 820, 3610))
+        method = re.fullmatch('프로세싱(워시드|내추럴|허니|웻훌링|워터디카페인)', panel)
+        if method:
+            fields['process'] = method[1]
+        return fields
+
+    def _waveon_card(self, image):
+        # Anchor to the footer. Find the heading and rows by their dark text bands.
+        w, h = image.size
+        scale = w / 800
+        top = h - round(3710 * scale)
+        card = image.crop((0, top, w, top + round(404 * scale))).resize((800, 404))
+        ink = card.convert('L').point(lambda v: 255 if v < 105 else 0)
+        bands = []
+        for y, present in enumerate(ink.crop((90, 0, 720, 404)).getprojection()[1]):
+            if present:
+                if not bands or y - bands[-1][1] > 5:
+                    bands.append([y, y])
+                bands[-1][1] = y
+        notes = []
+        anchored = False
+        for a, b in bands:
+            if not anchored:
+                if 40 <= b-a <= 65:
+                    label = self._panel(card, (375, a-4, 730, b+5), 'eng', mode='7')
+                    anchored = ''.join(label or []).replace(' ', '').lower() == 'tastingnote'
+                continue
+            if not 25 <= b-a <= 42:
+                break
+            # A long final note can extend across the centre gutter.
+            split = ink.crop((470, a, 700, b)).getbbox() is not None
+            for left, right in ([(105, 405), (432, 742)] if split else [(105, 742)]):
+                for scale, margin in [(1, 8), (2, 5), (3, 10)]:
+                    box = (left, a-margin, right, b+margin+1)
+                    lines = self._panel(card.convert('L'), box, 'kor', scale=scale, mode='7')
+                    note = ''.join(lines or []).replace(' ', '').strip(' *·ㆍ•.')
+                    if note in self._card_terms:
+                        break
+                else:
+                    return {}
+                notes.append(note)
+        return {'flavor_notes': ', '.join(notes)} if 3 <= len(notes) <= 6 else {}
 
     def _samchon_table(self, image):
         # Only the 900 x 7350 bulk template, and only if both headings are present.

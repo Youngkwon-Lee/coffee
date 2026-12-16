@@ -1,6 +1,18 @@
 {
-  "document": "crawler_reviews/verified_ocr_v1",
-  "sha256": "a42f7c3a42e9d1bd566a411bc6fc4da62302c2c12473761e20eb370528aad3b3",
-  "brands": ["원두집", "제주커피로스테리아"],
-  "fields": ["flavor_notes", "flavor_notes_image", "process", "processing"]
+  "document": "crawler_reviews/verified_ocr_v2",
+  "sha256": "d1fc0ac697c2a7af6028bb25027d95b2b84ed22cfab2b6cc6a672882e0f5229c",
+  "brands": [
+    "원두집",
+    "제주커피로스테리아",
+    "더삼촌 커피팩토리",
+    "웨이브온커피",
+    "바바라코코",
+    "벙커컴퍼니"
+  ],
+  "fields": [
+    "flavor_notes",
+    "flavor_notes_image",
+    "process",
+    "processing"
+  ]
 }
