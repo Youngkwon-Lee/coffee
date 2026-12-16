@@ -1,4 +1,4 @@
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { catalogHash } from './catalog-row.mjs';
 import { protectReviewedRows } from './verified-ocr.mjs';
 import { createHash } from 'node:crypto';
@@ -63,32 +63,43 @@ async function loadRetiredIds(db, rows, existingIds) {
   }));
 }
 
-export function catalogGaps(rows, previous) {
+const completeness = {
+  weight: row => row.weight_g > 0 || row.weight_options_g?.length > 0,
+  variety: row => row.variety,
+  process: row => row.process || row.processing,
+  notes: row => row.flavor_notes,
+};
+
+export function reviewQueue(rows, previous) {
   const key = row => JSON.stringify([row.brand, row.name, row.link || row.url]);
   const prior = new Map(previous.map(row => [key(row), row]));
-  const fields = {
-    weight: row => row.weight_g > 0 || row.weight_options_g?.length > 0,
-    variety: row => row.variety,
-    process: row => row.process || row.processing,
-    notes: row => row.flavor_notes,
-  };
-  const missing = {};
-  let lost = 0;
-  for (const [field, read] of Object.entries(fields)) {
-    missing[field] = 0;
-    for (const row of rows) {
-      if (read(row)) continue;
-      missing[field]++;
-      const old = prior.get(key(row));
-      if (old && read(old)) lost++;
-    }
+  const queue = [];
+  for (const row of rows) {
+    const old = prior.get(key(row));
+    const missing = Object.keys(completeness).filter(field => !completeness[field](row));
+    if (!missing.length) continue;
+    const lost = old ? missing.filter(field => completeness[field](old)) : [];
+    queue.push({ brand: row.brand, name: row.name, link: row.link || row.url, missing, lost, isNew: !old });
   }
-  return { ...missing, lost };
+  return queue.sort((a, b) => b.lost.length - a.lost.length || b.missing.length - a.missing.length);
+}
+
+export function catalogGaps(rows, previous) {
+  const result = { weight: 0, variety: 0, process: 0, notes: 0, lost: 0 };
+  for (const item of reviewQueue(rows, previous)) {
+    for (const field of item.missing) result[field]++;
+    result.lost += item.lost.length;
+  }
+  return result;
 }
 
 export async function applyCrawlBeanWrites(db, rows, existingDocs) {
   // Read and validate the review snapshot before scheduling any deletes.
-  rows = await protectReviewedRows(db, rows);
+  const reviewed = await protectReviewedRows(db, rows);
+  return writeReviewedCatalog(db, reviewed, existingDocs);
+}
+
+export async function writeReviewedCatalog(db, rows, existingDocs) {
   const existingIds = existingBonanzaIds(existingDocs);
   const incomingNumbers = new Set(rows.map(bonanzaNumber));
   const retiredIds = await loadRetiredIds(db, rows, existingIds);
@@ -128,10 +139,14 @@ export async function applyCrawlBeanWrites(db, rows, existingDocs) {
   if (ops) await commit();
   if (process.env.GITHUB_STEP_SUMMARY && writes.length) {
     const products = writes.map(write => write.row);
-    const gaps = catalogGaps(products, existingDocs.map(doc => doc.data()));
+    const previous = existingDocs.map(doc => doc.data());
+    const gaps = catalogGaps(products, previous);
     const line = `- ${products[0].brand} · ${products.length}개 중 누락 — 중량 ${gaps.weight}, 품종 ${gaps.variety}, 가공법 ${gaps.process}, 향미 ${gaps.notes} · 기존 상품에서 사라진 값 ${gaps.lost}건`;
     console.log(line);
     try {
+      const brand = products[0].brand.replace(/[^a-zA-Z0-9가-힣_-]+/g, '_');
+      mkdirSync('reports/review', { recursive: true });
+      writeFileSync(`reports/review/${brand}.json`, JSON.stringify(reviewQueue(products, previous), null, 2));
       appendFileSync(process.env.GITHUB_STEP_SUMMARY, line + '\n');
     } catch (error) {
       console.warn('Catalog summary unavailable', error.message);
