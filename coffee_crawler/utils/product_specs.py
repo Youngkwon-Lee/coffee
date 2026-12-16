@@ -90,6 +90,8 @@ def additional_specs(soup, shop):
         template = soup.select_one('template#prodDetailPC')
         if template:
             lines = [t.strip() for t in template.find_all(string=True) if t.strip()]
+            if any('Swiss Water Process' in line and '스위스워터' in line for line in lines):
+                fields['process'] = '스위스워터 디카페인'
             for i, text in enumerate(lines):
                 if text == 'CUP NOTE' and lines[i+3:i+4] == ['구수함']:
                     fields['flavor_notes'] = ' '.join(lines[i+1:i+3])
@@ -143,6 +145,14 @@ def additional_specs(soup, shop):
                     break
             title = panel.select_one('h1#shopProductName')
             name = title.get_text(' ', strip=True) if title else ''
+            if name.startswith('BUNKER #'):
+                caption = panel.select_one('#shopProductCaption')
+                text = caption.get_text(' ', strip=True) if caption else ''
+                methods = re.findall(
+                    r'\b(?:Co-Fermentation with [A-Za-z]+|(?:Fully |Anaerobic |Pulped )?(?:Natural|Washed|Honey))'
+                    r'(?=\.|$| (?:Colombia|Ethiopia|India)\b)', text)
+                if len(methods) >= 2:
+                    fields['process'] = ' + '.join(dict.fromkeys(methods))
             for key, pattern in [('process', r'Ethyl Acetate|(?:(?:Rum Barrel Aged|Anaerobic|Pulped|Red|Black|Yellow) )?(?:Washed|Natural|Honey)'),
                                  ('variety', r'(?:Red |Yellow |Pink )?(?:Geisha|Gesha|Caturra|Typica|Bourbon|Pacamara|Catuai|SL28)')]:
                 match = re.search(r'\b(?:' + pattern + r')\b', name, re.I)

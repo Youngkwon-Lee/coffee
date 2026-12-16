@@ -27,6 +27,31 @@ FLAVOR_PANEL = [
 
 
 class CupNoteTests(unittest.TestCase):
+    def test_bunker_process_requires_a_label(self):
+        reader = CupNoteImages(None, Mock())
+        card = Mock(width=1000, height=3777)
+        reader._panel = Mock(side_effect=[['가 공'], ['Double Anaerobic (E.A Decaf)']])
+        self.assertEqual(reader._bunker_process(card), {'process': 'Double Anaerobic (E.A Decaf)'})
+        reader._panel = Mock(return_value=['품 종'])
+        self.assertEqual(reader._bunker_process(card), {})
+        card.height = 5838
+        reader._panel = Mock(return_value=['가공: Co-Fermentation with Strawberry'])
+        self.assertEqual(reader._bunker_process(card), {'process': 'Co-Fermentation with Strawberry'})
+
+    def test_bunker_blend_and_barbara_decaf(self):
+        from bs4 import BeautifulSoup
+        from coffee_crawler.utils.product_specs import product_specs
+        html = ('<div id="shopProductContentInfo"><h1 id="shopProductName">BUNKER #8</h1>'
+                '<span id="shopProductCaption">Ethiopia Natural Colombia Palermo Washed. '
+                'Colombia Aponte Honey.</span></div>')
+        self.assertEqual(product_specs(BeautifulSoup(html, 'html.parser'), 'bunkercompany')['process'],
+                         'Natural + Washed + Honey')
+        for text, value in [('스위스워터 프로세스(Swiss Water Process)', '스위스워터 디카페인'),
+                            ('디 카페인 원두', None)]:
+            html = f'<template id="prodDetailPC">{text}</template>'
+            self.assertEqual(product_specs(BeautifulSoup(html, 'html.parser'), 'barbaracoco').get('process'), value)
+
+
     def test_samchon_requires_complete_notes_and_labeled_process(self):
         reader = CupNoteImages(None, Mock())
         for first in ('금글', '금귤'):

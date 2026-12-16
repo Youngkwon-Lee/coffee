@@ -201,7 +201,7 @@ class CupNoteImages:
             key = self.cache / digest.hexdigest()
             try:
                 cached = key.read_text(encoding='utf-8')
-                if self.tesseract_mode in ('coffee304_table', 'samchon_bulk', 'waveon', 'jejucr', 'wondoohouse') and cached.startswith('{'):
+                if self.tesseract_mode in ('bunker', 'coffee304_table', 'samchon_bulk', 'waveon', 'jejucr', 'wondoohouse') and cached.startswith('{'):
                     return json.loads(cached)
                 return _clean_note_values(cached)
             except OSError:
@@ -235,6 +235,11 @@ class CupNoteImages:
                         self._save(key, json.dumps(fields, ensure_ascii=False))
                     return fields
                 self.remaining -= 1
+                if self.tesseract_mode == 'bunker':
+                    fields = self._bunker_process(source)
+                    if fields:
+                        self._save(key, json.dumps(fields, ensure_ascii=False))
+                    return fields
                 if bulk or waveon:
                     fields = self._waveon_card(source) if waveon else self._samchon_table(source)
                     if waveon:
@@ -401,6 +406,25 @@ class CupNoteImages:
         if method:
             fields['process'] = method[1]
         return fields
+
+    def _bunker_process(self, image):
+        if image.width != 1000:
+            return {}
+        if 5500 <= image.height <= 6000:
+            lines = self._panel(image, (120, 1634, 925, 1744), 'kor+eng') or []
+            value = next((line[3:].strip() for line in lines if line.startswith('가공:')), '')
+        elif 3400 <= image.height <= 4000:
+            label = self._panel(image, (120, 510, 240, 570), 'kor', scale=1, mode='7')
+            if ''.join(label or []).replace(' ', '') != '가공':
+                return {}
+            lines = self._panel(image, (275, 510, 950, 570), 'eng', scale=1, mode='7')
+            value = ' '.join(lines or [])
+        else:
+            return {}
+        if re.fullmatch(r'Co-Fermentation with [A-Za-z]+|Double Anaerobic \(E\.A Decaf\)|'
+                        r'(?:Fully |Anaerobic |Pulped )?(?:Washed|Natural|Honey)', value):
+            return {'process': value}
+        return {}
 
     def _waveon_process(self, image):
         # The seller's blend description follows the English title, below reviews.

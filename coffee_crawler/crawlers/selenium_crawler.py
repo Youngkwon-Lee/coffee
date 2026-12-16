@@ -42,6 +42,7 @@ if use_selenium:
 from coffee_crawler.crawlers.base_crawler import BaseCrawler
 from coffee_crawler.models.bean import Bean
 from coffee_crawler.utils.product_specs import product_specs
+from coffee_crawler.utils.cup_note_images import CupNoteImages
 
 class SeleniumCrawler(BaseCrawler):
     """
@@ -198,6 +199,7 @@ class SeleniumCrawler(BaseCrawler):
         rows = [b.to_dict() if hasattr(b, 'to_dict') else b for b in beans]
         if not self.selectors.get('product_specs'):
             return rows
+        reader = CupNoteImages(None, self.logger, tesseract_mode='bunker') if self.cafe_id == 'bunkercompany' else None
         for row in rows:
             link = row.get('link') or ''
             target = urlparse(link)
@@ -206,8 +208,23 @@ class SeleniumCrawler(BaseCrawler):
             time.sleep(self.config.get('page_delay', 1))
             response, ok = self._safe_request(link)
             if ok:
-                row.update(product_specs(BeautifulSoup(response.content, 'html.parser',
-                                                       from_encoding='utf-8'), self.cafe_id))
+                soup = BeautifulSoup(response.content, 'html.parser', from_encoding='utf-8')
+                fields = product_specs(soup, self.cafe_id)
+                if reader and not fields.get('process'):
+                    for image in soup.select('p img[data-src]', limit=2):
+                        url = image['data-src']
+                        if not re.fullmatch(r'https://contents\.sixshop\.com/thumbnails/uploadedFiles/'
+                                            r'50807/product/image_\d+_1000\.jpg', url):
+                            continue
+                        if image.get('height') == '1174':
+                            continue
+                        result = reader.read(url, link)
+                        if isinstance(result, dict) and result.get('process'):
+                            fields.update(result)
+                            break
+                if fields.get('process'):
+                    fields['processing'] = fields['process']
+                row.update(fields)
         return rows
 
     def _crawl_with_requests(self, test_mode=False) -> List[Bean]:
