@@ -450,6 +450,8 @@ cafes:
     # 같은 분류의 선물박스·샘플러는 개별 원두 상품이 아니다.
     include_keywords: ["원두커피", "웨이브온 칠웨이브"]
     selectors:
+      product_cup_note_images: '#prdDetail img'
+      product_cup_note_tesseract_mode: waveon
       product_specs: true
       product_list_container: ".xans-product-listnormal .prdList"
       product_item: ":scope > li.xans-record-"
@@ -854,7 +856,7 @@ cafes:
     active: true
     pagination_max_pages: 10
     selectors:
-      product_cup_note_images: '#prdDetail img:is([ec-data-src*="product-detail-bulk-"], [src*="product-detail-bulk-"])'
+      product_cup_note_images: '#prdDetail img:is([src*="NNEditor/"], [ec-data-src*="NNEditor/"], [ec-data-src*="product-detail-"], [src*="product-detail-"])'
       product_cup_note_tesseract_mode: samchon_bulk
       product_specs: true
       product_list_container: ".xans-product-listnormal .prdList"

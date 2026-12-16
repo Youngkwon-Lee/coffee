@@ -27,6 +27,38 @@ FLAVOR_PANEL = [
 
 
 class CupNoteTests(unittest.TestCase):
+    def test_samchon_requires_complete_notes_and_labeled_process(self):
+        reader = CupNoteImages(None, Mock())
+        for first in ('금글', '금귤'):
+            reader._panel = Mock(side_effect=[['세 가지 인상'], [first], ['밀크초콜릿'], ['허브'],
+                                              ['프로세싱', '워시드']])
+            result = reader._samchon_notes(None)
+            self.assertEqual(result['process'], '워시드')
+            self.assertEqual('flavor_notes' in result, first == '금귤')
+
+    def test_waveon_requires_tasting_heading(self):
+        card = Image.new('L', (800, 8000), 255)
+        for y, height in [(4380, 48), (4450, 34), (4520, 34)]:
+            card.paste(0, (110, y, 580, y+height))
+        reader = CupNoteImages(None, Mock())
+        reader._panel = Mock(return_value=['Cupping Note'])
+        self.assertEqual(reader._waveon_card(card), {})
+        reader._panel = Mock(side_effect=[['Tasting Note'], ['플로럴'], ['복숭아'], ['베르가못'], ['실키한 바디']])
+        self.assertEqual(reader._waveon_card(card)['flavor_notes'], '플로럴, 복숭아, 베르가못, 실키한바디')
+
+    def test_seller_text(self):
+        from bs4 import BeautifulSoup
+        from coffee_crawler.utils.product_specs import product_specs
+        html = '<template id="prodDetailPC">CUP NOTE<br>다크 초콜릿, 견과류<br>블랙슈가<br>구수함</template>'
+        result = product_specs(BeautifulSoup(html, 'html.parser'), 'barbaracoco')
+        self.assertEqual(result['flavor_notes'], '다크 초콜릿, 견과류 블랙슈가')
+        html = ('<meta property="og:title" content="워시드 망고"><div id="prdDetail">'
+                '컵노트 리치 · 애플망고 원산지: 콜롬비아 가공방식: 코 퍼멘테이션 워시드 방식 로스팅: 라이트</div>')
+        result = product_specs(BeautifulSoup(html, 'html.parser'), 'thesamchon')
+        self.assertEqual(result['process'], '코 퍼멘테이션 워시드')
+        self.assertEqual(result['flavor_notes'], '리치, 애플망고')
+
+
     def test_wondoo_requires_heading_and_keeps_caption_groups(self):
         reader = CupNoteImages(None, logging.getLogger())
         with patch.object(reader, '_panel', side_effect=[['지도'], ['플레이 버'],

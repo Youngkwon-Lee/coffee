@@ -680,7 +680,7 @@ class HtmlCrawler(BaseCrawler):
         pending = {}
         jeju = self.cafe_id == 'jejucr' and urlparse(product_url).hostname == 'www.jejucr.com'
         # The first three Jeju panels are shared ads. Blends have a comparison graphic before the card.
-        images = soup.select(selector, limit=5)[3:5] if jeju else soup.select(selector, limit=2)
+        images = soup.select(selector, limit=5)[3:5] if jeju else soup.select(selector, limit=1 if self.cafe_id == 'waveon' else 2)
         for image in images:
             relative = image.get('ec-data-src') or image.get('data-src') or image.get('src')
             if not relative:
