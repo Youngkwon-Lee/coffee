@@ -257,12 +257,12 @@ def recover(rows, cafes, fetch, reader_for, logger, *, report=None, expired=lamb
         shop = row.get('cafe_id')
         config = cafes.get(shop, {})
         selectors = config.get('selectors', {})
-        if not config.get('active') or (config.get('type') != 'html' and shop != 'terarosa'):
+        if not config.get('active') or (config.get('type') != 'html' and shop not in ('terarosa', 'bunkercompany')):
             continue
         if shop == 'terarosa' and '디카페인' not in row['name']:
             continue
         # Sites that already fetch detail HTML get this pass in HtmlCrawler.
-        if selectors.get('product_specs') or selectors.get('fetch_product_detail'):
+        if shop != 'bunkercompany' and (selectors.get('product_specs') or selectors.get('fetch_product_detail')):
             continue
         link = row.get('link') or row.get('url', '')
         try:
