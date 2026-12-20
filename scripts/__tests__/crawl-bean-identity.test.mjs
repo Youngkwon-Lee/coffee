@@ -56,7 +56,7 @@ test('catalog apply restores a legacy ID after a product leaves the public list'
   ]);
   const commits = [];
   const db = {
-    collection: (path) => ({ doc: (id) => ({ id, key: path + '/' + id }) }),
+    collection: (path) => ({ where: () => ({ get: async () => ({ docs: [] }) }), doc: (id) => ({ id, key: path + '/' + id }) }),
     getAll: async (...refs) => refs.map(({ id, key }) => ({
       id, exists: docs.has(key), data: () => docs.get(key),
     })),
@@ -152,4 +152,38 @@ test('review queue prioritizes losses, ignores complete rows and isolates rename
   assert.deepEqual(queue[0].lost, ['process']);
   assert.equal(queue[1].isNew, true);
   assert.deepEqual(queue[1].lost, []);
+});
+
+import { assessBean, planQuality } from '../lib/new-bean-quality.mjs';
+
+test('quality separates invalid values from gaps and allows optional blend fields', () => {
+  const good = { ...product, price: 15000, weight_options_g: [200, 500], flavor_notes: '사과' };
+  assert.equal(assessBean(good).status, '통과');
+  assert.equal(assessBean({ ...good, name: 'Single Origin' }).status, '정보 부족');
+  assert.deepEqual(assessBean({ ...good, flavor_notes: '미상' }).reasons, ['향미 누락']);
+  for (const patch of [{ price: 0 }, { link: 'bad' }, { weight_options_g: [-1] },
+    { process: '2026-01-01' }, { variety: '구지' }]) {
+    assert.equal(assessBean({ ...good, ...patch }).status, '오류 의심');
+  }
+});
+
+test('only new problems enter review and open items expire on correction or removal', () => {
+  const row = { ...product, price: 15000, weight_g: 250 };
+  const write = { id: 'a', row };
+  const old = { id: 'a', data: () => row };
+  const first = planQuality([write], [], [], new Map(), 'first');
+  assert.equal(first.flagged, 1);
+  const pending = [{ id: 'a', data: () => first.queue.get('a') }];
+  assert.equal(planQuality([write], [old], []).assessed, 0);
+  assert.equal(planQuality([write], [], [], new Map([['496', 'a']])).assessed, 0);
+  const renamed = { id: 'b', row: { ...row, name: row.name.replace('블렌드', '블랜드') } };
+  assert.equal(planQuality([renamed], [old], []).assessed, 0);
+  assert.equal(planQuality([renamed], [old], pending).queue.get('b').detectedAt, 'first');
+  const same = planQuality([write], [old], pending);
+  assert.equal(same.assessed, 0);
+  assert.deepEqual(same.queue, first.queue);
+  assert.equal(planQuality([], [old], pending).queue.size, 0);
+  const fixed = { ...write, row: { ...row, flavor_notes: '체리' } };
+  assert.equal(planQuality([fixed], [old], pending).queue.size, 0);
+  assert.equal(planQuality([fixed], [], []).flagged, 0);
 });
