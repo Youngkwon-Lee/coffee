@@ -1,3 +1,5 @@
+import { planQuality } from './new-bean-quality.mjs';
+import { isDeepStrictEqual } from 'node:util';
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { catalogHash } from './catalog-row.mjs';
 import { protectReviewedRows } from './verified-ocr.mjs';
@@ -103,8 +105,13 @@ export async function writeReviewedCatalog(db, rows, existingDocs) {
   const existingIds = existingBonanzaIds(existingDocs);
   const incomingNumbers = new Set(rows.map(bonanzaNumber));
   const retiredIds = await loadRetiredIds(db, rows, existingIds);
-  const writes = crawlBeanWrites(rows, existingDocs, retiredIds);
+  const candidates = crawlBeanWrites(rows, existingDocs, retiredIds);
+  const writes = [...new Map(candidates.map(write => [write.id, write])).values()];
   const retainedIds = new Set(writes.map(({ id }) => id));
+  const reviews = db.collection('crawler_quality_queue');
+  const brand = rows[0]?.brand || existingDocs[0]?.data().brand;
+  const snapshot = brand ? await reviews.where('brand', '==', brand).get() : { docs: [] };
+  const { assessed, flagged, queue, pending } = planQuality(writes, existingDocs, snapshot.docs, retiredIds);
   const beans = db.collection('beans');
   let batch = db.batch();
   let ops = 0;
@@ -126,27 +133,42 @@ export async function writeReviewedCatalog(db, rows, existingDocs) {
       batch.set(db.collection(RETIRED_PRODUCT_IDS).doc(number), { bean_id: doc.id });
       ops++;
     }
+    if (pending.has(doc.id)) {
+      batch.delete(reviews.doc(doc.id));
+      pending.delete(doc.id);
+      ops++;
+    }
     batch.delete(beans.doc(doc.id));
     ops++;
     deleted++;
     if (ops >= 400) await commit();
   }
   for (const { id, row } of writes) {
+    if (!isDeepStrictEqual(queue.get(id), pending.get(id))) {
+      if (queue.has(id)) batch.set(reviews.doc(id), queue.get(id));
+      else batch.delete(reviews.doc(id));
+      ops++;
+    }
+    pending.delete(id);
     batch.set(beans.doc(id), row.updatedAt ? { ...row, hash: catalogHash(row) } : row);
     ops++;
     if (ops >= 400) await commit();
+  }
+  for (const id of pending.keys()) {
+    batch.delete(reviews.doc(id));
+    if (++ops >= 400) await commit();
   }
   if (ops) await commit();
   if (process.env.GITHUB_STEP_SUMMARY && writes.length) {
     const products = writes.map(write => write.row);
     const previous = existingDocs.map(doc => doc.data());
     const gaps = catalogGaps(products, previous);
-    const line = `- ${products[0].brand} · ${products.length}개 중 누락 — 중량 ${gaps.weight}, 품종 ${gaps.variety}, 가공법 ${gaps.process}, 향미 ${gaps.notes} · 기존 상품에서 사라진 값 ${gaps.lost}건`;
+    const line = `- ${products[0].brand} · ${products.length}개 중 누락 — 중량 ${gaps.weight}, 품종 ${gaps.variety}, 가공법 ${gaps.process}, 향미 ${gaps.notes} · 기존 상품에서 사라진 값 ${gaps.lost}건 · 신규 평가 ${assessed}건, 신규 검토 ${flagged}건, 검토 대기 ${queue.size}건`;
     console.log(line);
     try {
       const brand = products[0].brand.replace(/[^a-zA-Z0-9가-힣_-]+/g, '_');
       mkdirSync('reports/review', { recursive: true });
-      writeFileSync(`reports/review/${brand}.json`, JSON.stringify(reviewQueue(products, previous), null, 2));
+      writeFileSync(`reports/review/${brand}.json`, JSON.stringify([...queue.values()], null, 2));
       appendFileSync(process.env.GITHUB_STEP_SUMMARY, line + '\n');
     } catch (error) {
       console.warn('Catalog summary unavailable', error.message);
