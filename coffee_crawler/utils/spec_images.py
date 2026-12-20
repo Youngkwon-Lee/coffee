@@ -1,6 +1,13 @@
 """Discover product-scoped spec cards. Unsupported layouts stay empty."""
+import json
 import re
+from pathlib import Path
 from urllib.parse import urljoin, urlparse
+
+# A transcription belongs to one product and one exact version of its card.
+REVIEWED_CARDS = json.loads(
+    (Path(__file__).resolve().parents[2] / 'config/reviewed_spec_cards.json').read_text(encoding='utf-8')
+)
 
 IMWEB = {'latincoffee': 'S2017042458fdb771a46cd', 'outrocoffee': 'S20250911bdafa6192c305',
          'centercoffee': 'S201712265a41b45332c4f'}
