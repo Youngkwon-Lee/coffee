@@ -1,6 +1,7 @@
+import hashlib
 import logging
 import unittest
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock, patch
 
 from bs4 import BeautifulSoup
 
@@ -20,6 +21,34 @@ class SpecImagesTest(unittest.TestCase):
               <img data-src="{self.prefix}info.jpg">
               <img src="{self.prefix}info.jpg">
             </template>""", 'html.parser')
+
+    def test_review_requires_exact_source_bytes_and_url(self):
+        from coffee_crawler.utils.cup_note_images import CupNoteImages
+        reader = CupNoteImages(None, logging.getLogger())
+        review = {'image': self.prefix+'card.png', 'sha256': hashlib.sha256(b'card').hexdigest(),
+                  'fields': {'variety': 'Bourbon'}}
+        response = MagicMock(status_code=200, headers={'Content-Type': 'image/png'})
+        response.__enter__.return_value = response
+        with patch('coffee_crawler.utils.cup_note_images.requests.get', return_value=response):
+            response.iter_content.return_value = [b'card']
+            self.assertEqual(reader.read(review['image'], self.link, review=review), review['fields'])
+            self.assertEqual(reader.read(self.prefix+'other.png', self.link, review=review), {})
+            response.iter_content.return_value = [b'changed']
+            self.assertEqual(reader.read(review['image'], self.link, review=review), {})
+
+    def test_review_only_fills_empty_fields_on_matching_product(self):
+        reader = Mock()
+        reader.read.return_value = {'process': 'Natural', 'variety': 'Bourbon'}
+        shops = {'latincoffee': dict(type='html', active=True, url=self.link, selectors={'product_specs': True})}
+        row = dict(cafe_id='latincoffee', name='coffee', link=self.link, processing='Washed')
+        other = dict(row, link=self.link+'0')
+        with patch.dict('coffee_crawler.utils.missing_details.REVIEWED_CARDS',
+                        {self.link: {'image': self.prefix+'info.jpg'}}):
+            recover([row, other], shops, lambda _: self.page, lambda _: reader, logging.getLogger())
+        reader.read.assert_called_once()
+        self.assertEqual(row['variety'], 'Bourbon')
+        self.assertEqual(row['processing'], 'Washed')
+        self.assertNotIn('variety', other)
 
     def test_template_deduplication_and_host(self):
         self.assertEqual(candidates(self.page, 'latincoffee', self.link),

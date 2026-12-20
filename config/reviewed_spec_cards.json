@@ -1,0 +1,86 @@
+{
+  "https://dblcoffee.com/product/blue-블랜딩-220g-할인행사-23000-21000/18/category/24/display/1/": {
+    "image": "https://dblcoffee.com/web/upload/NNEditor/20260407/copy-1775550258-EBB894EBA3A820EC8381EC84B8ED8E98EC9DB4ECA780.jpg",
+    "sha256": "fa226787305ff48595344fb9ed197d1e4832e1d514480f9915d53950061e1c73",
+    "fields": {
+      "process": "Natural + Washed"
+    }
+  },
+  "https://dblcoffee.com/product/the-시리즈-더-미드나잇-블랜딩로스팅-12월14일/537/category/24/display/1/": {
+    "image": "https://dblcoffee.com/web/upload/NNEditor/20260629/EB8D9420EBAFB8EB939CEB8298EC9E8720EBB894EB9E9CEB94A920EC8381EC84B8ED8E98EC9DB4ECA78020.jpg",
+    "sha256": "6d8a89afc393d8239250565ad5e7a75fe0a7ea4a14b28382ffe1fe570b5da18f",
+    "fields": {
+      "process": "Natural"
+    }
+  },
+  "https://dblcoffee.com/product/the-시리즈-더-블랙-블랜딩로스팅-12월8일/536/category/24/display/1/": {
+    "image": "https://dblcoffee.com/web/upload/NNEditor/20260629/copy-1782723624-EB8D9420EBB894EB9E9920EBB894EB9E9CEB94A920EC8381EC84B8ED8E98EC9DB4ECA780.jpg",
+    "sha256": "c4c871170e60c40549da8c6e58436ce21475cf27b4cb22fcba4765e5fdee38c5",
+    "fields": {
+      "process": "Natural + Washed"
+    }
+  },
+  "https://dblcoffee.com/product/the-시리즈-더-코발트-블랜딩로스팅-12월10일/538/category/24/display/1/": {
+    "image": "https://dblcoffee.com/web/upload/NNEditor/20260629/EB8D9420ECBD94EBB09CED8AB820EBB894EB9E9CEB94A920EC8381EC84B8ED8E98EC9DB4ECA78020.jpg",
+    "sha256": "c330fd485a78ed762c9d4c8c2e2f9e3b6691b45d71885f0c61dc687b65d93e24",
+    "fields": {
+      "process": "Washed + Natural"
+    }
+  },
+  "https://lazimcoffeearea.cafe24.com/product/detail.html?product_no=49": {
+    "image": "https://lazimcoffeearea.cafe24.com/web/upload/NNEditor/20261105/p49_pc_v4_02.jpg",
+    "sha256": "c2104bcd9a5f35ce1b235550a209985985666b154b9fe64ea66920a15c595078",
+    "fields": {
+      "variety": "Heirloom"
+    }
+  },
+  "https://lazimcoffeearea.cafe24.com/product/detail.html?product_no=40": {
+    "image": "https://lazimcoffeearea.cafe24.com/web/upload/NNEditor/20261105/p40_pc_v4_02.jpg",
+    "sha256": "231f8f86e1ffa1a839a8b85fd9c59437c1409fa6b5aa5f020e3e15f25533375c",
+    "fields": {
+      "variety": "SL28, SL34"
+    }
+  },
+  "https://werk.co.kr/product/detail.html?product_no=170": {
+    "image": "https://werk.co.kr/web/upload/NNEditor/20261104/copy-1793757465-HAUS-Blend-Detailed-Page-_29cm.png",
+    "sha256": "89a67c8e2b92ef90f3ef85e733f11ce69e676f6c1e6ef94b79306978f83477d3",
+    "fields": {
+      "variety": "Yellow Bourbon + Red Bourbon"
+    }
+  },
+  "https://centercoffee.co.kr/67/?idx=415": {
+    "image": "https://cdn.imweb.me/upload/S201712265a41b45332c4f/100a76a8217d0.png",
+    "sha256": "4efc14829ad2c113b1dbdf9cd05ed473871e8d6962fd35a0e4fae89c618c9466",
+    "fields": {
+      "variety": "74110, 74112"
+    }
+  },
+  "https://centercoffee.co.kr/67/?idx=267": {
+    "image": "https://cdn.imweb.me/upload/S201712265a41b45332c4f/b511364da064a.png",
+    "sha256": "b7715d2a6088ecdb153eac4d91293b0fcac89f88a9edea2d8658e2699459eca4",
+    "fields": {
+      "variety": "Bourbon, Typica + Typica, Colombia + Heirloom"
+    }
+  },
+  "https://shop.myungga.com/product/detail.html?product_no=285": {
+    "image": "https://shop.myungga.com/web/upload/NNEditor/20261130/flowersbloomonhill.png",
+    "sha256": "6c6fea806c0f25d713b7d18532ed7a0177422f1aa8ef3a5f294c10a84e1cccbf",
+    "fields": {
+      "process": "밀폐 48시간 발효 후 세척, 아프리칸 베드 건조"
+    }
+  },
+  "https://terarosa.com/product/detail/?ItemCode=100446&category=12": {
+    "image": "https://m.terarosa.com/AttEdit/smart_editor/202608/1787294301447130/1787294301447130.png",
+    "sha256": "eeb25d841ef389c912db654097ee6d53fc9ede6671c99b683d22a719976f9dbf",
+    "fields": {
+      "variety": "토착종"
+    }
+  },
+  "https://m.fritz.co.kr/product/detail.html?product_no=1907&cate_no=48&display_group=1": {
+    "image": "https://m.fritz.co.kr/web/upload/NNEditor/20261120/christmas_blend_1_png.png",
+    "sha256": "de49d9834239c8dab1e48cb09e267eeb20b54fac547f90f1da56526c797d91fa",
+    "fields": {
+      "process": "Black Honey + Natural + Yellow Honey"
+    }
+  }
+}

@@ -172,7 +172,7 @@ class CupNoteImages:
         self.cache = Path(os.environ.get('COFFEE_CUP_NOTE_CACHE') or default_root / 'coffee-crawler') / CACHE_VERSION
         self.remaining = 48 if self.spec_shop else {'samchon_bulk': 48, 'waveon': 24, 'jejucr': 48, 'wondoohouse': 56}.get(tesseract_mode, MAX_FRESH_OCR)
 
-    def read(self, image_url, product_url):
+    def read(self, image_url, product_url, *, review=None):
         """Return verified notes, an empty string for no notes, or None on a transient failure."""
         try:
             headers = {'Referer': requests.utils.requote_uri(product_url), 'User-Agent': 'Mozilla/5.0'}
@@ -187,6 +187,11 @@ class CupNoteImages:
                     image.extend(part)
                     if len(image) > MAX_BYTES:
                         return ''
+
+            if review is not None:
+                if image_url == review['image'] and hashlib.sha256(image).hexdigest() == review['sha256']:
+                    return review['fields']
+                return {}
 
             layout = self.crop
             if self.caption_columns:

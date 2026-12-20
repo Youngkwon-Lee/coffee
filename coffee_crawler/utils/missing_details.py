@@ -3,7 +3,7 @@ import re
 from urllib.parse import urljoin, urlparse
 
 from .product_specs import grams
-from .spec_images import SHOPS, candidates, covice_detail_url, discover
+from .spec_images import REVIEWED_CARDS, SHOPS, candidates, covice_detail_url, discover
 
 
 def missing(row):
@@ -261,10 +261,12 @@ def recover(rows, cafes, fetch, reader_for, logger, *, report=None, expired=lamb
             continue
         if shop == 'terarosa' and '디카페인' not in row['name']:
             continue
-        # Sites that already fetch detail HTML get this pass in HtmlCrawler.
-        if shop != 'bunkercompany' and (selectors.get('product_specs') or selectors.get('fetch_product_detail')):
-            continue
         link = row.get('link') or row.get('url', '')
+        review = REVIEWED_CARDS.get(link)
+        # Sites that already fetch detail HTML get this pass in HtmlCrawler.
+        primary_detail = shop != 'bunkercompany' and (selectors.get('product_specs') or selectors.get('fetch_product_detail'))
+        if primary_detail and not review:
+            continue
         try:
             target = urlparse(link)
             if target.scheme != 'https' or target.netloc != urlparse(config['url']).netloc:
@@ -274,6 +276,15 @@ def recover(rows, cafes, fetch, reader_for, logger, *, report=None, expired=lamb
             seen.add(link)
             soup = fetch(link)
             if soup is None:
+                continue
+            if review and review['image'] in discover(soup, shop, link):
+                verified = reader_for('reviewed_card').read(review['image'], link, review=review)
+                if isinstance(verified, dict):
+                    fill_missing(row, verified)
+                if report is not None:
+                    report.append({'shop': shop, 'link': link, 'image': review['image'],
+                                   'review_match': bool(verified), 'fields': verified or {}})
+            if primary_detail:
                 continue
             fill_missing(row, labeled_details(soup, shop, row['name'], link))
             if not (row.get('variety') and (row.get('process') or row.get('processing'))):
