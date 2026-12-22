@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "@/styles/kinelo-coffee.css";
 import "@/styles/kinelo-coffee-dark.css";
@@ -98,6 +98,9 @@ export const metadata: Metadata = {
   },
 };
 
+// 설치한 앱의 상태 표시줄을 화면 배경색과 맞춘다.
+export const viewport: Viewport = { themeColor: "#151618" };
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -106,6 +109,11 @@ export default function RootLayout({
   return (
     <html lang="ko">
       <head>
+        {/*
+          안드로이드 Chrome의 "앱 설치"용. metadata.manifest나 app/manifest.ts를 쓰면
+          Next가 스트리밍할 때 링크가 body에 들어가고, Chrome은 head의 링크만 읽는다.
+        */}
+        <link rel="manifest" href="/manifest.webmanifest" />
         {/*
           AdSense Auto Ads. 실제 광고 노출 위치는 애드센스 관리 화면에서 정한다.
           스크립트만으로는 광고가 나오지 않는다 — 사이트 검토·승인 뒤에 켜진다.
