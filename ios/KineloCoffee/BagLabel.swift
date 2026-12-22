@@ -4,22 +4,28 @@ import Foundation
 struct BagLabel {
     let lines: [String]
 
-    var grams: Int? {
-        lines.lazy.compactMap { Bean.packageWeight(in: $0) }.first
-            ?? Bean.packageWeight(in: lines.joined(separator: " "))
-    }
+    /// Reads the whole label at once, so a dose or a multipack next to the net weight stays ambiguous
+    /// and is left for the user to enter.
+    var grams: Int? { Bean.packageWeight(in: lines.joined(separator: " ")) }
 
-    /// Bags often split the name over lines ("ETHIOPIA" / "GEDEB DANCHE WASHED"), in any order.
+    /// Bags often split the name over lines ("ETHIOPIA" / "GEDEB DANCHE" / "WASHED"), in any order.
     var name: String {
         let candidates = lines.filter { line in
             Bean.packageWeight(in: line) == nil && Self.words(line).contains { !Self.generic.contains($0) }
         }
-        let origins = candidates.filter { CoffeeVocabulary.origin(in: $0) != nil }.prefix(1)
-        // A lone "HONEY" is usually a tasting note, so a process line needs another word.
-        let processes = candidates.filter {
-            !origins.contains($0) && CoffeeVocabulary.process(in: $0) != nil && Self.words($0).count > 1
-        }.prefix(1)
-        let parts = Array(origins) + Array(processes)
+        func identifies(_ line: String) -> Bool {
+            Self.words(line).contains { !Self.generic.contains($0) && !Self.common.contains($0) }
+        }
+        var parts = Array(candidates.filter { CoffeeVocabulary.origin(in: $0) != nil }.prefix(1))
+        if !parts.contains(where: identifies) {
+            let rest = candidates.filter { !parts.contains($0) && identifies($0) }
+            if let line = rest.first(where: { CoffeeVocabulary.process(in: $0) != nil }) ?? rest.first { parts.append(line) }
+        }
+        // A lone "HONEY" is usually a tasting note, so only the other processes are added by themselves.
+        if !parts.isEmpty, !parts.contains(where: { CoffeeVocabulary.process(in: $0) != nil }),
+           let line = candidates.first(where: { !identifies($0) && ["워시드", "내추럴"].contains(CoffeeVocabulary.process(in: $0)) }) {
+            parts.append(line)
+        }
         return parts.isEmpty ? candidates.first ?? "" : parts.joined(separator: " ")
     }
 
@@ -29,6 +35,7 @@ struct BagLabel {
     func suggestions(in beans: [Bean]) -> [Bean] {
         let label = Set(lines.flatMap(Self.words))
         let flat = lines.joined().lowercased().filter { !$0.isWhitespace }
+        let weights = Set(lines.compactMap { Bean.packageWeight(in: $0) })
         let names = beans.map { bean in
             let brand = Set(Self.words(bean.brand))
             return Set(Self.words(bean.name)).subtracting(brand).subtracting(Self.generic)
@@ -48,7 +55,7 @@ struct BagLabel {
             guard coverage >= 0.5 else { return nil }
             var score = weight(found) * coverage
             if hasBrand { score *= 1.5 }
-            if let grams, grams == bean.weight { score *= 1.1 }
+            if let listed = bean.weight, weights.contains(listed) { score *= 1.1 }
             return (bean, score)
         }.sorted { ($1.score, $0.bean.id) < ($0.score, $1.bean.id) }
 
@@ -58,6 +65,7 @@ struct BagLabel {
     private static let generic: Set<String> = [
         "커피", "원두", "커피원두", "로스터스", "로스터리", "싱글", "오리진",
         "coffee", "coffees", "bean", "beans", "whole", "roasters", "roastery", "single", "origin", "specialty",
+        "process", "processed", "가공",
     ]
 
     /// Words shared by many beans, which do not identify one.
