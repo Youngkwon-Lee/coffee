@@ -1,6 +1,6 @@
-# Kinelo Coffee — App Review Notes (1.0.2 build 5)
+# Kinelo Coffee — App Review Notes (1.0.2 build 6)
 
-1.0.0 (3) is the version on the App Store. 1.0.1 (4) only went to TestFlight, so 1.0.2 (5) is the
+1.0.0 (3) is the version on the App Store. 1.0.1 (4) only went to TestFlight, so 1.0.2 (6) is the
 first update and includes the widget from 1.0.1. The notes used for 1.0.0 are in this file's git
 history.
 
@@ -22,7 +22,7 @@ Thank you for reviewing Kinelo Coffee. No account, setup or sample file is neede
 WHAT IS NEW IN 1.0.2
 
 1. Camera (new permission)
-The camera is used only to read the label of a coffee bag. Home > "원두 봉투 등록" (register a bag) > "봉투 촬영 또는 직접 등록" > "봉투 앞면 촬영" (photograph the front). iOS asks for camera access at that point. The app reads the text on the device with Apple's Vision framework and fills in the name and weight for the user to check. The photo is not saved or sent anywhere.
+The camera is used only to read the label of a coffee bag. "기록" (Log) tab > the round + button > "원두 봉투 등록" (register a bag) > "봉투 앞면 촬영" (photograph the front). iOS asks for camera access at that point. The app reads the text on the device with Apple's Vision framework and fills in the name and weight for the user to check. If the public catalog has a bean with a matching name, the app offers it under "이 원두인가요?" (is it this bean?). The photo is not saved or sent anywhere.
 To test without a coffee bag, type a name (원두 이름) and a weight in grams (현재 보유량) on the same screen and tap "등록". Everything else works the same if camera access is denied.
 
 2. Bags at home ("보유 원두")
@@ -49,10 +49,11 @@ Privacy policy: https://coffee.kinelo.co.kr/privacy#ios
 ## 1.0.2 제출 체크
 
 - [x] 1.0.2 (5) 업로드(2026-12-16), TestFlight 내부 그룹에 추가, iPhone 12 Pro에 설치(2026-12-22). 기존 기록·보관함·알림 설정 유지, 추적 등록·종료 확인.
-- [ ] 실제 봉투 촬영으로 이름·중량 인식 확인.
+- [x] 1.0.2 (5) 봉투 촬영에서 이름이 한 줄("ETHIOPIA")만 채워지고 등록 위치를 찾기 어려웠다. (6)에서 여러 줄 이름, 판매 목록 후보, 기록 탭 + 버튼으로 고쳤다.
+- [ ] 1.0.2 (6) 업로드·설치 후 실제 봉투 촬영으로 다시 확인.
 - [ ] 실기기에서 추적 알림 수신 확인.
 - [ ] 개인정보처리방침 개정 공개. 공고일과 시행일(7일 뒤)을 실제 공개일에 맞춘다.
-- [ ] App Store Connect에 1.0.2 버전을 만들고 빌드 5, "새로운 기능", Notes를 넣는다.
+- [ ] App Store Connect에 1.0.2 버전을 만들고 빌드 6, "새로운 기능", Notes를 넣는다.
 - [ ] 출시 방식은 "수동으로 출시". 처리방침 시행일 전에는 출시하지 않는다.
 - [ ] 앱 개인정보 라벨이 "데이터를 수집하지 않음"인지 확인. 사진과 기록이 기기 밖으로 나가지 않으므로 1.0.2 때문에 바꿀 항목은 없다.
 - [ ] 스크린샷에 브리핑·보유 원두·위젯 추가 검토(선택).
