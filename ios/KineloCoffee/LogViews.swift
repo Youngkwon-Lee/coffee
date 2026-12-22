@@ -193,13 +193,7 @@ private struct BeanPicker: View {
                 onPick(bean)
                 dismiss()
             } label: {
-                HStack(spacing: 12) {
-                    BeanThumbnail(url: bean.image, size: 44)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(bean.brand).font(.caption).foregroundStyle(Palette.gold)
-                        Text(bean.name).font(.subheadline).foregroundStyle(.primary).lineLimit(2)
-                    }
-                }
+                BeanChoiceRow(bean: bean)
             }
             .buttonStyle(.plain)
             .listRowBackground(Palette.surface)
@@ -216,13 +210,33 @@ private struct BeanPicker: View {
     }
 }
 
+private struct BeanChoiceRow: View {
+    let bean: Bean
+
+    var body: some View {
+        HStack(spacing: 12) {
+            BeanThumbnail(url: bean.image, size: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(bean.brand).font(.caption).foregroundStyle(Palette.gold)
+                Text(bean.name).font(.subheadline).foregroundStyle(.primary).lineLimit(2)
+            }
+            Spacer(minLength: 0)
+        }
+        .contentShape(Rectangle())
+    }
+}
+
 struct LogListView: View {
     @Environment(CoffeeStore.self) private var store
     @State private var request: LogRequest?
+    @State private var addingBag = false
 
     var body: some View {
         NavigationStack {
             List {
+                if !store.bags.isEmpty {
+                    PantryLink(showsChevron: false).listRowBackground(Palette.surface)
+                }
                 if store.logs.isEmpty {
                     ContentUnavailableView {
                         Label("마신 커피를 기록해 보세요", systemImage: "cup.and.saucer")
@@ -246,11 +260,24 @@ struct LogListView: View {
             .scrollContentBackground(.hidden)
             .background(Palette.background)
             .navigationTitle("내 커피 기록")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { request = LogRequest(beanID: nil) } label: { Label("기록 추가", systemImage: "plus") }
+            .contentMargins(.bottom, 88, for: .scrollContent)
+            .overlay(alignment: .bottomTrailing) {
+                Menu {
+                    Button { request = LogRequest(beanID: nil) } label: { Label("마신 커피 기록", systemImage: "cup.and.saucer") }
+                    Button { addingBag = true } label: { Label("원두 봉투 등록", systemImage: "camera") }
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(Palette.background)
+                        .frame(width: 56, height: 56)
+                        .background(Palette.gold, in: Circle())
+                        .shadow(color: .black.opacity(0.35), radius: 8, y: 4)
                 }
+                .menuOrder(.fixed)
+                .accessibilityLabel("추가")
+                .padding(20)
             }
+            .sheet(isPresented: $addingBag) { BagRegistration() }
             .sheet(item: $request) { request in
                 LogEntryView(bean: store.bean(id: request.beanID)) { store.addLog($0) }
             }
@@ -266,7 +293,7 @@ private struct LogRow: View {
         HStack(spacing: 12) {
             BeanThumbnail(url: bean?.image, size: 52)
             VStack(alignment: .leading, spacing: 3) {
-                Text([log.brand, log.brew.rawValue].compactMap { $0 }.joined(separator: " · "))
+                Text([log.brand, log.brew.rawValue].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.caption.weight(.semibold)).foregroundStyle(Palette.gold)
                 Text(log.name).font(.subheadline.weight(.semibold)).lineLimit(2)
                 HStack(spacing: 2) {
@@ -294,6 +321,8 @@ private struct LogRow: View {
 
 struct PantryLink: View {
     @Environment(CoffeeStore.self) private var store
+    /// A list row already draws its own disclosure arrow.
+    var showsChevron = true
 
     var body: some View {
         let low = store.bags.filter { ($0.daysLeft(store.logs, now: .now) ?? Int.max) <= 3 }
@@ -304,7 +333,7 @@ struct PantryLink: View {
                 Label(store.bags.isEmpty ? "원두 봉투 등록" : "보유 원두 \(store.bags.count)봉", systemImage: "bag")
                 Spacer()
                 if !low.isEmpty { Text("재구매 확인 \(low.count)봉").font(.caption.bold()) }
-                Image(systemName: "chevron.right").font(.caption)
+                if showsChevron { Image(systemName: "chevron.right").font(.caption) }
             }
             .foregroundStyle(Palette.gold)
             .frame(minHeight: 44)
@@ -396,7 +425,7 @@ struct CoffeePantry: View {
     }
 }
 
-private struct BagRegistration: View {
+struct BagRegistration: View {
     @Environment(CoffeeStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
@@ -407,17 +436,20 @@ private struct BagRegistration: View {
     @State private var reading = false
     @State private var feedback = ""
     @State private var lines: [String] = []
+    @State private var suggestions: [Bean] = []
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
                     if VNDocumentCameraViewController.isSupported {
-                        Button("봉투 앞면 촬영") {
+                        Button {
                             Task {
                                 if await AVCaptureDevice.requestAccess(for: .video) { scanning = true }
                                 else { feedback = "카메라 권한이 없어요. 직접 입력하거나 설정에서 허용해 주세요." }
                             }
+                        } label: {
+                            Label("봉투 앞면 촬영", systemImage: "camera")
                         }
                     }
                     if reading { ProgressView("봉투 글자 읽는 중") }
@@ -432,14 +464,18 @@ private struct BagRegistration: View {
                 } footer: {
                     Text("첫 장의 글자를 기기에서 읽어요. 사진은 저장하거나 전송하지 않아요.")
                 }
+                if selected == nil, !suggestions.isEmpty {
+                    Section("이 원두인가요?") {
+                        ForEach(suggestions) { bean in
+                            Button { link(bean) } label: { BeanChoiceRow(bean: bean) }
+                                .buttonStyle(.plain)
+                                .accessibilityHint("판매 목록의 이 원두로 연결")
+                        }
+                    }
+                }
                 Section("원두 정보") {
                     NavigationLink {
-                        BeanPicker(search: name) { bean in
-                            selected = bean
-                            name = bean.name
-                            brand = bean.brand
-                            if grams.isEmpty, let weight = bean.weight { grams = String(weight) }
-                        }
+                        BeanPicker(search: suggestions.isEmpty ? name : "", onPick: link)
                     } label: { Text("판매 목록에서 원두 연결") }
                     if let selected {
                         Text("\(selected.brand) · \(selected.name)")
@@ -477,27 +513,41 @@ private struct BagRegistration: View {
                 BagScanner { image, failed in
                     scanning = false
                     if failed { feedback = "촬영하지 못했어요. 다시 촬영하거나 직접 입력해 주세요." }
-                    guard let image else { return }
-                    reading = true
-                    Task {
-                        let result = await Task.detached(priority: .userInitiated) {
-                            BagScanner.recognize(image)
-                        }.value
-                        reading = false
-                        lines = result
-                        guard !result.isEmpty else {
-                            feedback = "글자를 읽지 못했어요. 직접 입력하거나 다시 촬영해 주세요."
-                            return
-                        }
-                        selected = nil
-                        brand = ""
-                        name = result.first { Bean.packageWeight(in: $0) == nil && $0.contains(where: { $0.isLetter }) } ?? ""
-                        grams = Bean.packageWeight(in: result.joined(separator: " ")).map { String($0) } ?? ""
-                        feedback = "읽은 이름과 중량을 확인해 주세요."
-                    }
+                    if let image { read(image) }
                 }.ignoresSafeArea()
             }
         }
+    }
+
+    private func read(_ image: CGImage) {
+        reading = true
+        Task {
+            let result = await Task.detached(priority: .userInitiated) {
+                BagScanner.recognize(image)
+            }.value
+            reading = false
+            lines = result
+            suggestions = []
+            guard !result.isEmpty else {
+                feedback = "글자를 읽지 못했어요. 직접 입력하거나 다시 촬영해 주세요."
+                return
+            }
+            selected = nil
+            brand = ""
+            let label = BagLabel(lines: result)
+            name = label.name
+            grams = label.grams.map { String($0) } ?? ""
+            suggestions = label.suggestions(in: store.catalog?.beans ?? [])
+            feedback = suggestions.isEmpty ? "읽은 이름과 중량을 확인해 주세요."
+                : "판매 목록에서 비슷한 원두를 찾았어요. 맞는 원두를 눌러 주세요."
+        }
+    }
+
+    private func link(_ bean: Bean) {
+        selected = bean
+        name = bean.name
+        brand = bean.brand
+        if grams.isEmpty, let weight = bean.weight { grams = String(weight) }
     }
 }
 
