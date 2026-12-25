@@ -450,7 +450,7 @@ function extractBean(text: string) {
 }
 
 export async function POST(req: NextRequest) {
-  const denied = await guardRequest(req, { name: 'bean-analyze', requireAuth: true, userLimit: 60 });
+  const denied = await guardRequest(req, { name: 'bean-analyze', requireAuth: true, userLimit: 60, ai: true });
   if (denied) return denied;
 
   const formData = await req.formData();

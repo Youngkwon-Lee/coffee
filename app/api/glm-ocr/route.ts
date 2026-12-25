@@ -106,7 +106,7 @@ async function callOllama(
 }
 
 export async function POST(request: NextRequest) {
-  const denied = await guardRequest(request, { name: 'ocr', userLimit: 60, guestLimit: 10 });
+  const denied = await guardRequest(request, { name: 'ocr', userLimit: 60, guestLimit: 10, ai: true });
   if (denied) return denied;
 
   try {

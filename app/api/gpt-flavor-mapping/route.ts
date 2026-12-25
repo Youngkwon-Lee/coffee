@@ -7,7 +7,7 @@ const openai = process.env.OPENAI_API_KEY ? new OpenAI({
 }) : null;
 
 export async function POST(req: NextRequest) {
-  const denied = await guardRequest(req, { name: 'gpt-flavor-mapping', requireAuth: true, userLimit: 60 });
+  const denied = await guardRequest(req, { name: 'gpt-flavor-mapping', requireAuth: true, userLimit: 60, ai: true });
   if (denied) return denied;
 
   try {

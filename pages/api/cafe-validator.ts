@@ -14,7 +14,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       forwardedFor: Array.isArray(forwarded) ? forwarded[0] : forwarded,
       realIp: Array.isArray(realIp) ? realIp[0] : realIp,
     },
-    { name: 'cafe-validator', requireAuth: true, userLimit: 60 }
+    { name: 'cafe-validator', requireAuth: true, userLimit: 60, ai: true }
   );
   if (!access.ok) {
     return res.status(access.status).json({ error: access.error });
