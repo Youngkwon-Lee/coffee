@@ -8,6 +8,7 @@ import { db, auth } from "@/firebase";
 import { motion } from "framer-motion";
 import { useAuthState } from "react-firebase-hooks/auth";
 import { authedFetch } from "@/lib/authedFetch";
+import { PROCESSING_OPTIONS, toProcessingOption, toRoastingOption } from "@/utils/recordFormOptions";
 import { useCustomAlert } from "../../components/CustomAlert";
 import { Camera, ImagePlus, Lightbulb, ScanSearch, Sparkles, X } from "lucide-react";
 
@@ -279,9 +280,10 @@ export default function PhotoRecordPageSimple() {
         ...prev,
         cafe: analysisResult.cafe || "",
         bean: analysisResult.bean || "",
-        processing: analysisResult.processing || "",
+        // 드롭다운 선택지와 표기가 다르면 선택이 비어 보이므로 선택지 값으로 맞춘다
+        processing: toProcessingOption(analysisResult.processing),
         flavor: analysisResult.flavor || [],
-        roasting: analysisResult.roast_level || ""
+        roasting: toRoastingOption(analysisResult.roast_level)
       }));
     }
   }, [analysisResult]);
@@ -1380,8 +1382,6 @@ export default function PhotoRecordPageSimple() {
       setSubmitting(false);
     }
   };
-
-  const PROCESSING_OPTIONS = ["Natural", "Washed", "Honey", "Anaerobic", "Semi-washed", "기타"];
 
   return (
     <div className="min-h-screen bg-coffee-dark relative overflow-hidden">
