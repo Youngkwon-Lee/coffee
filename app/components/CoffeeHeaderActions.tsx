@@ -4,6 +4,8 @@ import Link from "next/link";
 import { Camera, Menu } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { useAuthState } from "react-firebase-hooks/auth";
+import { auth } from "@/firebase";
 import UserButton from "./UserButton";
 
 const sections = [
@@ -21,6 +23,37 @@ const sections = [
   // 애드센스 사이트 검토가 요구하는 개인정보처리방침. 메뉴에서 한 번에 닿게 둔다.
   { href: "/privacy", text: "개인정보처리방침" },
 ];
+
+// 헤더에 항상 보이는 계정 진입점. 로그인 전에는 "로그인", 후에는 계정 아이콘을 보여 준다.
+// 로그아웃 등 계정 메뉴는 전체 메뉴 안의 UserButton이 맡는다.
+function HeaderAccountLink({ pathname }: { pathname: string | null }) {
+  const [user, loading] = useAuthState(auth);
+
+  if (loading) return <span className="kc-header-account-slot" aria-hidden="true" />;
+
+  if (!user) {
+    if (pathname === "/login") return null;
+    return (
+      <Link href="/login" className="kc-header-login">
+        로그인
+      </Link>
+    );
+  }
+
+  const initial = user.displayName?.charAt(0) || user.email?.charAt(0) || "?";
+  return (
+    <Link href="/history" className="kc-header-action" aria-label="내 계정 · 내 기록">
+      {user.photoURL ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={user.photoURL} alt="" className="kc-header-avatar" referrerPolicy="no-referrer" />
+      ) : (
+        <span className="kc-header-avatar kc-header-avatar-initial" aria-hidden="true">
+          {initial}
+        </span>
+      )}
+    </Link>
+  );
+}
 
 export default function CoffeeHeaderActions() {
   const pathname = usePathname();
@@ -46,6 +79,7 @@ export default function CoffeeHeaderActions() {
       <Link href="/record/photo" className="kc-header-action" aria-label="사진으로 커피 기록">
         <Camera size={25} strokeWidth={1.9} aria-hidden="true" />
       </Link>
+      <HeaderAccountLink pathname={pathname} />
       <details className="kc-header-menu" ref={menuRef}>
         <summary className="kc-header-action" aria-label="전체 메뉴">
           <Menu size={29} strokeWidth={1.8} aria-hidden="true" />
