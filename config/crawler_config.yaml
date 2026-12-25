@@ -187,7 +187,9 @@ cafes:
     encoding: "utf-8"
     page_delay: 3
     # 2026-12 스킨 교체로 목록이 ul.prd-list > li.prd-card 카드 구조가 됐다.
+    # 이후 목록 전체가 <template data-ps-cell> 안으로 들어가 상품명·가격이 빈 값으로 읽혔다.
     selectors:
+      unwrap_templates: true
       product_list_container: "ul.prd-list"
       product_item: ":scope > li.prd-card.xans-record-"
       product_link: ".prd-thumb a.prd-link"

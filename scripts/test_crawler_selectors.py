@@ -398,6 +398,37 @@ class SelectorTests(unittest.TestCase):
         self.assertEqual(product['price_krw'], 17000)
         self.assertEqual(product['name'], 'Deep 블랜딩')
 
+    def test_deepbluelake_list_inside_template(self):
+        from coffee_crawler.crawlers.html_crawler import HtmlCrawler
+
+        crawler = HtmlCrawler('deepbluelake', self.config['cafes']['deepbluelake'])
+        html = (
+            '<template data-ps-cell="product_normalpackage:x"><ul class="prd-list grid4">'
+            '<li class="prd-card xans-record-"><div class="prd-thumb">'
+            '<a class="prd-link" href="/product/deep-블랜딩/612/category/24/display/1/">'
+            '<img class="prd-img" src="//dblcoffee.com/web/product/medium/a.jpg"></a></div>'
+            '<div class="prd-name"><a href="/product/deep-블랜딩/612/category/24/display/1/">'
+            '<span class="title displaynone">상품명 :</span><span>Deep 블랜딩</span></a></div>'
+            '<div class="xans-product-listitem prd-spec"><div class="xans-record-" data-title="product_price">'
+            '<strong class="title displaynone"><span>판매가</span> :</strong><span>17,000원</span>'
+            '</div></div></li></ul></template>'
+        )
+        soup = BeautifulSoup(crawler._unwrap_templates(html), 'html.parser')
+        container = soup.select_one(crawler.selectors['product_list_container'])
+        self.assertIsNotNone(container)
+        cards = container.select(crawler.selectors['product_item'])
+        self.assertEqual(len(cards), 1)
+        product = crawler._parse_product_item(cards[0])
+        self.assertEqual(product['name'], 'Deep 블랜딩')
+        self.assertEqual(product['price_krw'], 17000)
+
+    def test_templates_untouched_without_opt_in(self):
+        from coffee_crawler.crawlers.html_crawler import HtmlCrawler
+
+        crawler = HtmlCrawler('defaultvalue', self.config['cafes']['defaultvalue'])
+        html = '<template><p>x</p></template>'
+        self.assertEqual(crawler._unwrap_templates(html), html)
+
     def test_coffeelibre_seo_product_links(self):
         from coffee_crawler.crawlers.html_crawler import HtmlCrawler
 

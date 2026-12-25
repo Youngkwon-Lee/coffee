@@ -173,6 +173,18 @@ class HtmlCrawler(BaseCrawler):
         self.logger.error("상품 목록 페이지 한도 초과: %s", max_pages)
         return None
 
+    def _unwrap_templates(self, html: str) -> str:
+        """
+        selectors.unwrap_templates가 켜진 카페는 <template>을 <div>로 바꿔 파싱한다.
+
+        상품 목록 전체를 <template> 안에 넣고 JS로 꺼내 그리는 스킨이 있다.
+        BeautifulSoup은 <template> 안의 글자를 get_text()에서 빼거나(4.12),
+        안쪽 태그를 아예 요소로 만들지 않아(4.13+) 상품명·가격이 전부 비게 된다.
+        """
+        if not self.selectors.get('unwrap_templates'):
+            return html
+        return re.sub(r'<(/?)template\b', r'<\1div', html, flags=re.IGNORECASE)
+
     def _crawl_list_page(
         self, list_url: str, test_mode: bool
     ) -> Tuple[Optional[List[Dict[str, Any]]], str]:
@@ -197,7 +209,7 @@ class HtmlCrawler(BaseCrawler):
                     self.logger.error("상품 목록 응답에 HTML이 없음: %s", list_url)
                     return None, ''
                 html = f'<body>{fragment}</body>'
-            soup = BeautifulSoup(html, 'html.parser')
+            soup = BeautifulSoup(self._unwrap_templates(html), 'html.parser')
             
             # 상품 항목 추출
             product_container = soup.select_one(self.selectors['product_list_container'])
@@ -495,7 +507,7 @@ class HtmlCrawler(BaseCrawler):
         try:
             # 명시적으로 인코딩 설정
             response.encoding = self.encoding
-            soup = BeautifulSoup(response.text, 'html.parser')
+            soup = BeautifulSoup(self._unwrap_templates(response.text), 'html.parser')
 
             specs = self.selectors.get('product_specs')
             details = product_specs(soup, self.cafe_id) if specs else {}
