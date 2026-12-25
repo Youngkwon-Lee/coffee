@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { guardRequest } from "@/lib/apiGuard";
 
 /**
  * Google Places 사진 프록시.
@@ -10,7 +11,16 @@ import { NextRequest, NextResponse } from "next/server";
  * 사진을 받아 넘긴다.
  *
  * 키가 없으면 404를 반환하고, 호출부는 기존 폴백 이미지를 계속 쓴다.
+ *
+ * 호출 제한: 호출 한 번이 Places 요청 두 번(상세 + 사진)이라 비용이 든다.
+ * 로그인 없이 쓰는 화면이므로 IP별로 하루 횟수를 제한한다. 카페 목록은 한 화면에
+ * 최대 9장을 부르므로 일반 사용에는 닿지 않는 값으로 잡았다. 한도를 넘으면 429이고
+ * 호출부는 폴백 이미지를 쓴다.
  */
+
+const DAILY_LIMIT_PER_CLIENT = 200;
+const MIN_WIDTH = 100;
+const MAX_WIDTH = 1600;
 
 const API_KEY = process.env.GOOGLE_PLACES_API_KEY || "";
 const DETAILS_URL = "https://places.googleapis.com/v1/places";
@@ -22,7 +32,10 @@ type PhotoInfo = {
 
 export async function GET(request: NextRequest) {
   const placeId = request.nextUrl.searchParams.get("placeId")?.trim();
-  const maxWidth = Number(request.nextUrl.searchParams.get("w") || 800);
+  const requestedWidth = Number(request.nextUrl.searchParams.get("w") || 800);
+  const maxWidth = Number.isFinite(requestedWidth)
+    ? Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(requestedWidth)))
+    : 800;
 
   if (!API_KEY) {
     return NextResponse.json(
@@ -33,6 +46,14 @@ export async function GET(request: NextRequest) {
   if (!placeId) {
     return NextResponse.json({ error: "placeId 필요" }, { status: 400 });
   }
+
+  // 잘못된 요청은 세지 않도록 검증 뒤에, Google을 부르기 직전에 확인한다.
+  const denied = await guardRequest(request, {
+    name: "cafe-photo",
+    userLimit: DAILY_LIMIT_PER_CLIENT,
+    guestLimit: DAILY_LIMIT_PER_CLIENT,
+  });
+  if (denied) return denied;
 
   try {
     // 1) Place Details에서 사진 리소스 이름을 받는다. 이름은 만료되므로 매번 새로 받는다.
