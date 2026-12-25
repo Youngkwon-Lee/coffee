@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { guardRequest } from '@/lib/apiGuard';
 import beans from '@/data/beansList_sample.json';
 
 export const runtime = 'nodejs';
@@ -449,6 +450,9 @@ function extractBean(text: string) {
 }
 
 export async function POST(req: NextRequest) {
+  const denied = await guardRequest(req, { name: 'bean-analyze', requireAuth: true, userLimit: 60 });
+  if (denied) return denied;
+
   const formData = await req.formData();
   const file = formData.get('image') as File | null;
   if (!file) {

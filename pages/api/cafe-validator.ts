@@ -1,8 +1,23 @@
 import { NextApiRequest, NextApiResponse } from 'next';
+import { checkAccess } from '@/lib/apiGuard';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
+  }
+
+  const forwarded = req.headers['x-forwarded-for'];
+  const realIp = req.headers['x-real-ip'];
+  const access = await checkAccess(
+    {
+      authorization: req.headers.authorization,
+      forwardedFor: Array.isArray(forwarded) ? forwarded[0] : forwarded,
+      realIp: Array.isArray(realIp) ? realIp[0] : realIp,
+    },
+    { name: 'cafe-validator', requireAuth: true, userLimit: 60 }
+  );
+  if (!access.ok) {
+    return res.status(access.status).json({ error: access.error });
   }
 
   try {
