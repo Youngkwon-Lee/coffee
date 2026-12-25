@@ -68,7 +68,7 @@ ${availableFlavors.join(', ')}
 `;
 
     const completion = await openai.chat.completions.create({
-      model: "gpt-3.5-turbo",
+      model: "gpt-4.1-mini",
       messages: [
         {
           role: "system",
@@ -90,8 +90,8 @@ ${availableFlavors.join(', ')}
     }
 
     try {
-      // JSON 파싱 시도
-      const flavors = JSON.parse(response);
+      // 모델이 배열을 ```json 블록으로 감싸 답할 때가 있어 벗기고 파싱한다.
+      const flavors = JSON.parse(response.replace(/^```(?:json)?\s*|\s*```$/g, ''));
       
       // 유효성 검증
       if (!Array.isArray(flavors)) {
