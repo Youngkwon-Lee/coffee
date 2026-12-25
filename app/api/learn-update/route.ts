@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { collection, doc, setDoc, getDoc, updateDoc } from 'firebase/firestore';
 import { db } from '@/firebase';
+import { guardRequest } from '@/lib/apiGuard';
 
 type LearningData = {
   type: 'flavor' | 'bean' | 'cafe';
@@ -11,6 +12,9 @@ type LearningData = {
 };
 
 export async function POST(req: NextRequest) {
+  const denied = await guardRequest(req, { name: 'learn-update', requireAuth: true, userLimit: 60 });
+  if (denied) return denied;
+
   try {
     console.log('Learning API called');
     const body = await req.json();
@@ -139,6 +143,9 @@ export async function POST(req: NextRequest) {
 
 // 학습된 데이터 조회
 export async function GET(req: NextRequest) {
+  const denied = await guardRequest(req, { name: 'learn-read', requireAuth: true, userLimit: 300 });
+  if (denied) return denied;
+
   try {
     const url = new URL(req.url);
     const type = url.searchParams.get('type') as 'flavor' | 'bean' | 'cafe';

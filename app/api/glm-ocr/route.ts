@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { guardRequest } from '@/lib/apiGuard';
 
 // OpenAI vision 호출 대비 (기본 함수 타임아웃 초과 방지)
 export const maxDuration = 60;
@@ -105,6 +106,9 @@ async function callOllama(
 }
 
 export async function POST(request: NextRequest) {
+  const denied = await guardRequest(request, { name: 'ocr', userLimit: 60, guestLimit: 10 });
+  if (denied) return denied;
+
   try {
     const formData = await request.formData();
     const file = formData.get('image') as File | null;

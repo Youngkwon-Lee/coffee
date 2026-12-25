@@ -3,6 +3,7 @@ import { existsSync, promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
+import { guardRequest } from "@/lib/apiGuard";
 
 export const runtime = "nodejs";
 
@@ -118,6 +119,9 @@ async function runLocalScript(file: File, lang: string) {
 }
 
 export async function POST(request: NextRequest) {
+  const denied = await guardRequest(request, { name: "ocr", userLimit: 60, guestLimit: 10 });
+  if (denied) return denied;
+
   try {
     const formData = await request.formData();
     const file = formData.get("image") as File | null;

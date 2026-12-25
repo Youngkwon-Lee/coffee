@@ -2,6 +2,7 @@
 
 import { useState, useRef } from "react";
 import { motion } from "framer-motion";
+import { authedFetch } from "@/lib/authedFetch";
 
 type ChatMessage = {
   type: "bot" | "user";
@@ -150,7 +151,7 @@ ${ocrText}
 - 한국어로 된 향미 정보를 우선적으로 추출
 `;
 
-      const response = await fetch('/api/llm-extract', {
+      const response = await authedFetch('/api/llm-extract', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

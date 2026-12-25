@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
+import { guardRequest } from '@/lib/apiGuard';
 
 const openai = process.env.OPENAI_API_KEY ? new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
 }) : null;
 
 export async function POST(req: NextRequest) {
+  const denied = await guardRequest(req, { name: 'gpt-flavor-mapping', requireAuth: true, userLimit: 60 });
+  if (denied) return denied;
+
   try {
     // API 키가 없으면 기본 매핑 반환
     if (!openai) {

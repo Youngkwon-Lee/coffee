@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
+import { guardRequest } from '@/lib/apiGuard';
 
 const ORIGIN_KEYWORDS = [
   'ETHIOPIA', 'KENYA', 'COLOMBIA', 'GUATEMALA', 'BRAZIL', 'PANAMA', 'COSTA', 'COSTARICA',
@@ -260,6 +261,9 @@ function heuristicExtract(text: string, confidence = 0.4) {
 export async function POST(request: NextRequest) {
   let inputText = '';
   let inputConfidence: number | undefined = undefined;
+
+  const denied = await guardRequest(request, { name: 'llm-extract', userLimit: 60, guestLimit: 10 });
+  if (denied) return denied;
 
   try {
     const { text, confidence } = await request.json();

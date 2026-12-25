@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
+import { guardRequest } from '@/lib/apiGuard';
 
 const openai = process.env.OPENAI_API_KEY ? new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
@@ -13,6 +14,9 @@ type Bean = {
 };
 
 export async function POST(req: NextRequest) {
+  const denied = await guardRequest(req, { name: 'gpt-recommend', requireAuth: true, userLimit: 60 });
+  if (denied) return denied;
+
   try {
     // API 키가 없으면 빈 추천 반환
     if (!openai) {

@@ -7,6 +7,7 @@ import { addDoc, collection, query, orderBy, limit, getDocs } from "firebase/fir
 import { db, auth } from "@/firebase";
 import { motion } from "framer-motion";
 import { useAuthState } from "react-firebase-hooks/auth";
+import { authedFetch } from "@/lib/authedFetch";
 import { useCustomAlert } from "../../components/CustomAlert";
 import { Camera, ImagePlus, Lightbulb, ScanSearch, Sparkles, X } from "lucide-react";
 
@@ -869,7 +870,7 @@ export default function PhotoRecordPageSimple() {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 120000);
 
-    const response = await fetch('/api/glm-ocr', {
+    const response = await authedFetch('/api/glm-ocr', {
       method: 'POST',
       body: formData,
       signal: controller.signal,
@@ -879,6 +880,10 @@ export default function PhotoRecordPageSimple() {
     setOcrProgress(90);
 
     if (!response.ok) {
+      if (response.status === 429) {
+        const limitPayload = await response.json().catch(() => null);
+        throw new Error(limitPayload?.error || '사용 가능한 횟수를 모두 썼습니다.');
+      }
       throw new Error('GLM-OCR 서버 오류');
     }
 
@@ -904,7 +909,7 @@ export default function PhotoRecordPageSimple() {
     formData.append("image", imageFile);
     formData.append("lang", "korean");
 
-    const response = await fetch("/api/paddle-ocr", {
+    const response = await authedFetch("/api/paddle-ocr", {
       method: "POST",
       body: formData,
       signal: AbortSignal.timeout(120000),
@@ -1039,7 +1044,7 @@ export default function PhotoRecordPageSimple() {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 30000);
 
-      const response = await fetch('/api/llm-extract', {
+      const response = await authedFetch('/api/llm-extract', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
@@ -1055,7 +1060,8 @@ export default function PhotoRecordPageSimple() {
 
       if (!response.ok) {
         if (response.status === 429) {
-          throw new Error('API 사용량이 초과되었습니다. 잠시 후 다시 시도해주세요.');
+          const limitPayload = await response.json().catch(() => null);
+          throw new Error(limitPayload?.error || 'API 사용량이 초과되었습니다. 잠시 후 다시 시도해주세요.');
         } else if (response.status >= 500) {
           throw new Error('서버에 일시적인 문제가 발생했습니다. 잠시 후 다시 시도해주세요.');
         }
