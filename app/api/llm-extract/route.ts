@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
-import { guardRequest } from '@/lib/apiGuard';
+import { checkRequest, deniedResponse } from '@/lib/apiGuard';
 
 const ORIGIN_KEYWORDS = [
   'ETHIOPIA', 'KENYA', 'COLOMBIA', 'GUATEMALA', 'BRAZIL', 'PANAMA', 'COSTA', 'COSTARICA',
@@ -262,8 +262,10 @@ export async function POST(request: NextRequest) {
   let inputText = '';
   let inputConfidence: number | undefined = undefined;
 
-  const denied = await guardRequest(request, { name: 'llm-extract', userLimit: 60, guestLimit: 10 });
-  if (denied) return denied;
+  const access = await checkRequest(request, { name: 'llm-extract', userLimit: 60, guestLimit: 10, ai: true });
+  // 전체 상한이나 장애로 AI를 못 쓰면 아래에서 규칙 기반 추출로 대신한다.
+  const aiBlocked = !access.ok && (access.reason === 'ai-budget' || access.reason === 'unavailable');
+  if (!access.ok && !aiBlocked) return deniedResponse(access);
 
   try {
     const { text, confidence } = await request.json();
@@ -275,6 +277,13 @@ export async function POST(request: NextRequest) {
         { error: 'No text provided' },
         { status: 400 }
       );
+    }
+
+    if (aiBlocked) {
+      return NextResponse.json({
+        ...heuristicExtract(text, 0.4),
+        error: 'AI unavailable; fallback used',
+      });
     }
 
     const apiKey = process.env.OPENAI_API_KEY;
