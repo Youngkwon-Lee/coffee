@@ -11,7 +11,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cafe: [terarosa, centercoffee, fritz]
+        # fritz는 뺐다. GitHub 호스팅 러너에서는 m.fritz.co.kr이 상품 목록을 주지 않아
+        # 2026-12-10부터 매번 거짓 실패였다. 프릳츠가 끊기면 홈 러너의 매일 수집이
+        # "수집 0건" 검사로 잡는다.
+        cafe: [terarosa, centercoffee]
 
     steps:
       - name: Checkout repository
