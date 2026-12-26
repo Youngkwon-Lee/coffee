@@ -7,15 +7,22 @@ struct BagLabel {
 
     /// Joins words read separately on one printed line ("배드" + "블러드"), which would otherwise cut the name short.
     /// Boxes are in pixels. Only neighbours of the same size and height with a word space between them are joined.
+    /// A weight, notice, roaster or blend ratio stays apart, because `name` skips the whole line it is on.
     static func joinedLines(_ pieces: [(text: String, box: CGRect)]) -> [String] {
+        func isNamePart(_ text: String) -> Bool {
+            text.contains(where: \.isLetter) && Bean.packageWeight(in: text) == nil
+                && !isNotice(text) && !isRoaster(text) && !isDetail(text)
+        }
         var result: [(text: String, box: CGRect)] = []
         for piece in pieces {
             guard let last = result.last else { result.append(piece); continue }
             let small = min(last.box.height, piece.box.height), large = max(last.box.height, piece.box.height)
             let overlap = min(last.box.maxY, piece.box.maxY) - max(last.box.minY, piece.box.minY)
             let gap = piece.box.minX - last.box.maxX
-            if last.text != piece.text, small > large * 0.7, overlap > small * 0.6, gap > -small * 0.5, gap < small * 0.8 {
-                result[result.count - 1] = (last.text + " " + piece.text, last.box.union(piece.box))
+            let joined = last.text + " " + piece.text
+            if last.text != piece.text, [last.text, piece.text, joined].allSatisfy(isNamePart),
+               small > large * 0.7, overlap > small * 0.6, gap > -small * 0.5, gap < small * 0.8 {
+                result[result.count - 1] = (joined, last.box.union(piece.box))
             } else {
                 result.append(piece)
             }
