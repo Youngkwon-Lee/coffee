@@ -538,8 +538,9 @@ struct BagRegistration: View {
             name = label.name
             grams = label.grams.map { String($0) } ?? ""
             suggestions = label.suggestions(in: store.catalog?.beans ?? [])
-            feedback = suggestions.isEmpty ? "읽은 이름과 중량을 확인해 주세요."
-                : "판매 목록에서 비슷한 원두를 찾았어요. 맞는 원두를 눌러 주세요."
+            feedback = !suggestions.isEmpty ? "판매 목록에서 비슷한 원두를 찾았어요. 맞는 원두를 눌러 주세요."
+                : name.isEmpty ? "이름을 찾지 못했어요. 읽은 문구에서 고르거나 직접 입력해 주세요."
+                : "읽은 이름과 중량을 확인해 주세요."
         }
     }
 
