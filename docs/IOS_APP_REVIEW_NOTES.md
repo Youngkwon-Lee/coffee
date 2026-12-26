@@ -1,17 +1,14 @@
-# Kinelo Coffee — App Review Notes (1.0.2 build 6)
+# Kinelo Coffee — App Review Notes (1.0.3 build 8)
 
-1.0.0 (3) is the version on the App Store. 1.0.1 (4) only went to TestFlight, so 1.0.2 (6) is the
-first update and includes the widget from 1.0.1. The notes used for 1.0.0 are in this file's git
-history.
+1.0.2 (6) is the version on the App Store. 1.0.3 only improves how coffee bag labels are read. It adds
+no permission, feature or service. The notes used for earlier versions are in this file's git history.
 
 ## 새로운 기능 (App Store, 한국어)
 
 ```text
-• 원두 추적: "에티오피아 게이샤 3만원 이하 나오면 알려줘"라고 코치에게 말하면, 조건에 맞는 새 원두가 나왔을 때 알려 드려요. 보관함에서 관심 원두 알림을 켜 주세요.
-• 오늘의 커피 브리핑: 보관한 원두의 가격 변동, 추적 결과, 취향에 맞는 원두를 홈에서 먼저 볼 수 있어요.
-• 보유 원두: 원두 봉투를 촬영하거나 직접 입력해 등록하면, 마신 기록에 맞춰 남은 양과 소진 예상일을 알려 드려요.
-• 이어지는 대화: "그중 2만원 이하로", "두 번째 저장해줘"처럼 코치와 이어서 이야기할 수 있어요.
-• 홈 화면 위젯: 보관한 원두의 가격을 앱을 열지 않고 확인하세요.
+• 원두 봉투를 촬영하면 이름을 더 정확하게 채워요. 이름이 중간에 잘리거나 안내 문구가 이름으로 들어가던 문제를 줄였어요.
+• 봉투와 판매 목록의 띄어쓰기나 표기가 달라도 같은 원두를 더 잘 찾아 드려요.
+• 이름을 찾지 못하면 읽은 문구에서 고르거나 직접 입력하도록 안내해요.
 ```
 
 ## Notes field (English, paste as-is)
@@ -19,9 +16,12 @@ history.
 ```text
 Thank you for reviewing Kinelo Coffee. No account, setup or sample file is needed: launch the app and every feature is available. The interface is in Korean. An internet connection is needed for the first catalog load.
 
-WHAT IS NEW IN 1.0.2
+WHAT IS NEW IN 1.0.3
+Better reading of coffee bag labels: fewer cut-off names, and better matching with the public catalog when spacing or spelling differs. There are no new features, permissions or services since 1.0.2.
 
-1. Camera (new permission)
+MAIN FEATURES (same as 1.0.2)
+
+1. Camera
 The camera is used only to read the label of a coffee bag. "기록" (Log) tab > the round + button > "원두 봉투 등록" (register a bag) > "봉투 앞면 촬영" (photograph the front). iOS asks for camera access at that point. The app reads the text on the device with Apple's Vision framework and fills in the name and weight for the user to check. If the public catalog has a bean with a matching name, the app offers it under "이 원두인가요?" (is it this bean?). The photo is not saved or sent anywhere.
 To test without a coffee bag, type a name (원두 이름) and a weight in grams (현재 보유량) on the same screen and tap "등록". Everything else works the same if camera access is denied.
 
@@ -46,17 +46,16 @@ DATA AND SERVICES
 Privacy policy: https://coffee.kinelo.co.kr/privacy#ios
 ```
 
-## 1.0.2 제출 체크
+## 1.0.3 제출 체크
 
-- [x] 1.0.2 (5) 업로드(2026-12-16), TestFlight 내부 그룹에 추가, iPhone 12 Pro에 설치(2026-12-22). 기존 기록·보관함·알림 설정 유지, 추적 등록·종료 확인.
-- [x] 1.0.2 (5) 봉투 촬영에서 이름이 한 줄("ETHIOPIA")만 채워지고 등록 위치를 찾기 어려웠다. (6)에서 여러 줄 이름, 판매 목록 후보, 기록 탭 + 버튼으로 고쳤다.
-- [ ] 1.0.2 (6) 업로드·설치 후 실제 봉투 촬영으로 다시 확인.
-- [ ] 실기기에서 추적 알림 수신 확인.
-- [ ] 개인정보처리방침 개정 공개. 공고일과 시행일(7일 뒤)을 실제 공개일에 맞춘다.
-- [ ] App Store Connect에 1.0.2 버전을 만들고 빌드 6, "새로운 기능", Notes를 넣는다.
-- [ ] 출시 방식은 "수동으로 출시". 처리방침 시행일 전에는 출시하지 않는다.
-- [ ] 앱 개인정보 라벨이 "데이터를 수집하지 않음"인지 확인. 사진과 기록이 기기 밖으로 나가지 않으므로 1.0.2 때문에 바꿀 항목은 없다.
-- [ ] 스크린샷에 브리핑·보유 원두·위젯 추가 검토(선택).
+- [x] 1.0.3 (8) 업로드, TestFlight 내부 그룹에 추가, iPhone 12 Pro에 설치(2026-12-26). 기존 기록과 보유 원두 유지, 봉투 등록 화면 열림 확인.
+- [x] 봉투 인식 전후 비교(Mac, 앱과 같은 코드): 실물 봉투 사진과 판매 목록 이미지 615장. 결과는 PR #94, #95, #97.
+- [ ] iPhone 카메라로 실제 봉투를 촬영해 이름·중량·후보 확인.
+- [ ] 실기기에서 추적 알림 수신 확인(1.0.2부터 남은 항목).
+- [x] App Store Connect에 1.0.3 버전을 만들고 빌드 8, "새로운 기능", Notes를 넣었다.
+- [x] 출시 방식은 "수동으로 출시".
+- [x] 앱 개인정보 라벨 "데이터가 수집되지 않음" 확인. 1.0.3 때문에 바꿀 항목은 없다.
+- [x] 심사에 제출: 2026-12-26 16:44 KST, 제출 `4a6c443b-dceb-402c-96fb-6b02683e7b18`, 상태 "심사 대기 중". 카메라 확인 전에 제출했다.
 
 ---
 
