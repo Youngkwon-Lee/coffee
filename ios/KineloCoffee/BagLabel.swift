@@ -1,8 +1,27 @@
+import CoreGraphics
 import Foundation
 
 /// Reads a bean name and weight out of the text lines on a photographed bag.
 struct BagLabel {
     let lines: [String]
+
+    /// Joins words read separately on one printed line ("배드" + "블러드"), which would otherwise cut the name short.
+    /// Boxes are in pixels. Only neighbours of the same size and height with a word space between them are joined.
+    static func joinedLines(_ pieces: [(text: String, box: CGRect)]) -> [String] {
+        var result: [(text: String, box: CGRect)] = []
+        for piece in pieces {
+            guard let last = result.last else { result.append(piece); continue }
+            let small = min(last.box.height, piece.box.height), large = max(last.box.height, piece.box.height)
+            let overlap = min(last.box.maxY, piece.box.maxY) - max(last.box.minY, piece.box.minY)
+            let gap = piece.box.minX - last.box.maxX
+            if last.text != piece.text, small > large * 0.7, overlap > small * 0.6, gap > -small * 0.5, gap < small * 0.8 {
+                result[result.count - 1] = (last.text + " " + piece.text, last.box.union(piece.box))
+            } else {
+                result.append(piece)
+            }
+        }
+        return result.map(\.text)
+    }
 
     /// Reads the whole label at once, so a dose or a multipack next to the net weight stays ambiguous
     /// and is left for the user to enter.
@@ -78,6 +97,12 @@ struct BagLabel {
         let label = Set(lines.flatMap(Self.words))
         let sounds = Dictionary(grouping: label, by: Self.isLatin).mapValues { Set($0.compactMap(Self.sound)) }
         let flat = lines.joined().lowercased().filter { !$0.isWhitespace }
+        // Neighbouring words without the space, so "배드 블러드" on a bag meets "배드블러드" in a listing.
+        let pairs = Set(lines.flatMap { line in
+            let words = Self.words(line)
+            return zip(words, words.dropFirst()).map { $0 + $1 }
+        })
+        let printed = label.union(pairs)
         let weights = Set(lines.compactMap { Bean.packageWeight(in: $0) })
         let names = beans.map { bean in
             let brand = Set(Self.words(bean.brand))
@@ -88,12 +113,12 @@ struct BagLabel {
 
         let ranked = zip(beans, names).compactMap { bean, words -> (bean: Bean, score: Double)? in
             let found = words.filter { word in
-                label.contains(word) || Self.sound(word).map { sounds[!Self.isLatin(word)]?.contains($0) == true } == true
+                printed.contains(word) || Self.sound(word).map { sounds[!Self.isLatin(word)]?.contains($0) == true } == true
             }
             let brand = bean.brand.lowercased().filter { !$0.isWhitespace }
             let hasBrand = brand.count > 1 && flat.contains(brand)
             // One word that only sounds alike is weak evidence, unless the origin or process matches too.
-            guard hasBrand && !found.isEmpty || found.contains(where: { label.contains($0) && !Self.common.contains($0) })
+            guard hasBrand && !found.isEmpty || found.contains(where: { printed.contains($0) && !Self.common.contains($0) })
                 || found.count > 1 && !found.isSubset(of: Self.common) else { return nil }
             func weight(_ set: Set<String>) -> Double {
                 // A fixed order keeps the sum, and so the ranking of near-ties, the same on every scan.
@@ -102,7 +127,7 @@ struct BagLabel {
             let coverage = weight(found) / weight(words)
             guard coverage >= 0.5 else { return nil }
             // Spelling beats sound when both beans fit.
-            var score = (weight(found) + weight(found.intersection(label))) / 2 * coverage
+            var score = (weight(found) + weight(found.intersection(printed))) / 2 * coverage
             if hasBrand { score *= 1.5 }
             if let listed = bean.weight, weights.contains(listed) { score *= 1.1 }
             return (bean, score)
