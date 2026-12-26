@@ -23,7 +23,8 @@ struct BagLabel {
         }
         // Short codes such as "SIN.W" or "DTR" are used only when nothing longer is printed.
         func identifies(_ line: String) -> Bool {
-            identifying(line).contains { $0.count > 3 || $0.contains { !$0.isASCII } }
+            let found = identifying(line)
+            return found.count > 1 || found.contains { $0.count > 3 || !Self.isLatin($0) }
         }
         var parts = Array(titles.filter { CoffeeVocabulary.origin(in: $0) != nil }.prefix(1))
         // "LOWKEY" / "BLEND" is a whole name, even though the first line is the roaster.
@@ -31,7 +32,13 @@ struct BagLabel {
             Self.words(line).contains { !Self.generic.contains($0) && !Self.common.contains($0) }
         }
         if parts.isEmpty, let line = titles.first(where: { Self.words($0).contains("블렌드") }) {
-            if !isComplete(line), let index = candidates.firstIndex(of: line), index > 0 { parts.append(candidates[index - 1]) }
+            if !isComplete(line), let index = candidates.firstIndex(of: line) {
+                let above = candidates[..<index]
+                let named = above.last { titles.contains($0) && identifies($0) }
+                if let title = named ?? above.last.flatMap({ Self.isRoaster($0) || Self.isDetail($0) ? nil : $0 }) {
+                    parts.append(title)
+                }
+            }
             parts.append(line)
         }
         if !parts.contains(where: isComplete) {
@@ -89,7 +96,8 @@ struct BagLabel {
             guard hasBrand && !found.isEmpty || found.contains(where: { label.contains($0) && !Self.common.contains($0) })
                 || found.count > 1 && !found.isSubset(of: Self.common) else { return nil }
             func weight(_ set: Set<String>) -> Double {
-                set.reduce(0) { $0 + log(Double(beans.count + 1) / Double(counts[$1] ?? 1)) }
+                // A fixed order keeps the sum, and so the ranking of near-ties, the same on every scan.
+                set.sorted().reduce(0) { $0 + log(Double(beans.count + 1) / Double(counts[$1] ?? 1)) }
             }
             let coverage = weight(found) / weight(words)
             guard coverage >= 0.5 else { return nil }
