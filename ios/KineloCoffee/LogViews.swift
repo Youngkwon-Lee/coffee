@@ -562,7 +562,12 @@ private struct BagScanner: UIViewControllerRepresentable {
         do {
             try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
             var seen = Set<String>()
-            return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+            let pieces = (request.results ?? []).compactMap { result in
+                result.topCandidates(1).first.map {
+                    (text: $0.string, box: VNImageRectForNormalizedRect(result.boundingBox, image.width, image.height))
+                }
+            }
+            return BagLabel.joinedLines(pieces)
                 .filter { !$0.isEmpty && seen.insert($0).inserted }
         } catch { return [] }
     }
